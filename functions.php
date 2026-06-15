@@ -281,6 +281,11 @@ require get_template_directory() . '/inc/__hooks.php';
 require get_template_directory() . '/inc/__ajax.php';
 
 /**
+ * Required plugin auto-installation.
+ */
+require get_template_directory() . '/inc/__plugin-installer.php';
+
+/**
  * ACF functionality.
  */
 require get_template_directory() . '/inc/__acf.php';
