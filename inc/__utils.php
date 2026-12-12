@@ -85,14 +85,6 @@ function part($file_name = '', $args = []) {
 
 // Include the logo utility file
 require_once get_template_directory() . '/inc/utils/__show-logo.php';
-// Include the truncate string utility file
-require_once get_template_directory() . '/inc/utils/__truncate-string.php';
-// Include the countries array utility file
-require_once get_template_directory() . '/inc/utils/__countries.php';
-// Include the show count page view utility file
-require_once get_template_directory() . '/inc/utils/__show-count-page-view.php';
-// Include the generate example phone number utility file
-require_once get_template_directory() . '/inc/utils/__generate-example-phone-number.php';
 
 /**
  * Return translated value for a General option (WPML-aware).

@@ -8,30 +8,28 @@ function emptytheme_admin_styles($hook) {
     }
 }
 
+// Settings Access helpers (page defs + ACL) — required before tabs/menu callbacks run.
+require_once get_template_directory() . '/inc/settings-pages/settings-access.php';
+
 /**
  * Theme Settings submenu tabs (same order as emptytheme_reorder_theme_settings_menu).
  *
  * @return array<int, array{slug: string, label: string}>
  */
 function emptytheme_get_settings_tabs(): array {
-    return array(
-        array(
-            'slug'  => 'emptytheme-general-settings',
-            'label' => __('General', 'emptytheme'),
-        ),
-        array(
-            'slug'  => 'emptytheme-preloader-settings',
-            'label' => __('Preloader', 'emptytheme'),
-        ),
-        array(
-            'slug'  => 'emptytheme-scripts-settings',
-            'label' => __('Scripts', 'emptytheme'),
-        ),
-        array(
-            'slug'  => 'emptytheme-social-share',
-            'label' => __('Social Share', 'emptytheme'),
-        ),
-    );
+    $tabs = array();
+
+    foreach ( emptytheme_get_theme_settings_page_defs() as $slug => $label ) {
+        if ( ! emptytheme_user_can_view_settings_page( $slug ) ) {
+            continue;
+        }
+        $tabs[] = array(
+            'slug'  => $slug,
+            'label' => $label,
+        );
+    }
+
+    return $tabs;
 }
 
 /**
@@ -87,63 +85,38 @@ function emptytheme_settings_field_hint(string $text, array $codes = []): void {
     <?php
 }
 
-// Register top-level menu
+// Register top-level menu from the shared page registry.
 add_action('admin_menu', 'emptytheme_settings_menu');
 function emptytheme_settings_menu() {
-    // Top-level menu
+    $pages = emptytheme_get_theme_settings_pages();
+    if ( empty( $pages ) ) {
+        return;
+    }
+
+    $parent_slug = $pages[0]['slug'];
+
+    // Parent + all subpages use edit_posts; ACL is enforced separately.
     add_menu_page(
-        'Theme Settings',           // page_title
-        'Theme Settings',           // menu_title
-        'edit_posts',                    // capability
-        'emptytheme-general-settings',   // menu_slug
-        null,                            // callback
-        'dashicons-admin-generic',       // icon_url
-        2                                // position
-    );
-
-    // General Settings subpage (default)
-    add_submenu_page(
-        'emptytheme-general-settings',
-        'General Settings',
-        'General',
+        __( 'Theme Settings', 'emptytheme' ),
+        __( 'Theme Settings', 'emptytheme' ),
         'edit_posts',
-        'emptytheme-general-settings',
-        'emptytheme_general_settings_page',
-        1
-    );
-
-    // Preloader subpage
-    add_submenu_page(
-        'emptytheme-general-settings',
-        'Preloader Settings',
-        'Preloader',
-        'edit_posts',
-        'emptytheme-preloader-settings',
-        'emptytheme_preloader_settings_page',
+        $parent_slug,
+        null,
+        'dashicons-admin-generic',
         2
     );
 
-    // Scripts & Snippets subpage
-    add_submenu_page(
-        'emptytheme-general-settings',
-        'Scripts & Snippets',
-        'Scripts',
-        'edit_posts',
-        'emptytheme-scripts-settings',
-        'emptytheme_scripts_settings_page',
-        5
-    );
-
-    // Social Share subpage
-    add_submenu_page(
-        'emptytheme-general-settings',
-        'Social Share Settings',
-        'Social Share',
-        'edit_posts',
-        'emptytheme-social-share',
-        'emptytheme_social_share_settings_page',
-        10
-    );
+    foreach ( $pages as $page ) {
+        add_submenu_page(
+            $parent_slug,
+            $page['page_title'],
+            $page['label'],
+            'edit_posts',
+            $page['slug'],
+            $page['callback'],
+            $page['position']
+        );
+    }
 }
 
 // Register settings for General Settings
@@ -157,3 +130,6 @@ require_once get_template_directory() . '/inc/settings-pages/preloader.php';
 
 // Social Share Settings page
 require_once get_template_directory() . '/inc/settings-pages/social-share.php';
+
+// Admin Access Settings page
+require_once get_template_directory() . '/inc/settings-pages/admin-access.php';

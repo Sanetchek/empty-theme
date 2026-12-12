@@ -1,19 +1,71 @@
 <?php
 /**
- * Login redirect if not administrator, editor, Yoast SEO manager/editor, or shop manager
+ * Whether the user may access wp-admin (denylist from Admin Access settings).
+ *
+ * @param \WP_User|null $user User to check; defaults to current user.
+ * @return bool
  */
-add_action('admin_init', function () {
-	if (!current_user_can('administrator') &&
-		!current_user_can('editor') &&
-		!current_user_can('wpseo_manager') &&
-		!current_user_can('wpseo_editor') &&
-		!current_user_can('shop_manager') &&
-		(!defined('DOING_AJAX') || !DOING_AJAX)) {
-
-		wp_safe_redirect(home_url('/')); // Redirect to homepage instead of 404
-		exit;
+function emptytheme_user_can_access_wp_admin( $user = null ) {
+	if ( ! ( $user instanceof \WP_User ) ) {
+		$user = wp_get_current_user();
 	}
-});
+
+	if ( ! $user->exists() || empty( $user->roles ) ) {
+		return false;
+	}
+
+	if ( in_array( 'administrator', (array) $user->roles, true ) ) {
+		return true;
+	}
+
+	$blocked = function_exists( 'emptytheme_get_blocked_admin_roles' )
+		? emptytheme_get_blocked_admin_roles()
+		: array( 'subscriber', 'customer' );
+
+	return array() === array_intersect( $blocked, (array) $user->roles );
+}
+
+/**
+ * Block wp-admin for roles on the denylist.
+ */
+add_action( 'admin_init', function (): void {
+	if ( ( defined( 'DOING_AJAX' ) && DOING_AJAX ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
+		return;
+	}
+
+	if ( emptytheme_user_can_access_wp_admin() ) {
+		return;
+	}
+
+	wp_safe_redirect( home_url( '/' ) );
+	exit;
+} );
+
+/**
+ * After login, send blocked roles to the homepage instead of wp-admin.
+ */
+add_filter( 'login_redirect', function ( $redirect_to, $requested_redirect_to, $user ) {
+	if ( ! $user instanceof WP_User ) {
+		return $redirect_to;
+	}
+
+	if ( emptytheme_user_can_access_wp_admin( $user ) ) {
+		return $redirect_to;
+	}
+
+	return home_url( '/' );
+}, 10, 3 );
+
+/**
+ * Hide the admin bar on the front end for blocked roles.
+ */
+add_filter( 'show_admin_bar', function ( $show ) {
+	if ( ! emptytheme_user_can_access_wp_admin() ) {
+		return false;
+	}
+
+	return $show;
+} );
 
 /**
  * Counting the number of page visits
@@ -71,29 +123,3 @@ add_filter('wpcf7_form_elements', function ($content) {
 
 	return $content;
 });
-
-/**
- * Allow SVG
- */
-add_filter('upload_mimes', function ($mimes) {
-	$mimes['svg'] = 'image/svg+xml';
-	$mimes['svgz'] = 'image/svg+xml';
-	return $mimes;
-}, 10, 1);
-
-/**
- * Check file type and extension for SVG
- */
-add_filter('wp_check_filetype_and_ext', function ($data, $file, $filename, $mimes) {
-	if (!empty($data['ext']) && !empty($data['type'])) {
-		return $data;
-	}
-
-	$wp_filetype = wp_check_filetype($filename, $mimes);
-	if ('svg' === $wp_filetype['ext'] || 'svgz' === $wp_filetype['ext']) {
-		$data['ext'] = $wp_filetype['ext'];
-		$data['type'] = 'image/svg+xml';
-	}
-
-	return $data;
-}, 10, 4);

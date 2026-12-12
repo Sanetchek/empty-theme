@@ -1,39 +1,20 @@
 <?php
 /**
- * Required plugin auto-installation on theme switch.
+ * Plugin auto-installation on theme switch.
  *
  * @package emptytheme
  */
 
 add_action( 'after_switch_theme', 'emptytheme_install_required_plugins' );
 
-/**
- * Mark whether required-plugin auto-install is running this request.
- *
- * @param bool $running Whether auto-install is in progress.
- */
-function emptytheme_set_plugin_auto_install_running( $running ) {
-	$GLOBALS['emptytheme_plugin_auto_install_running'] = (bool) $running;
-}
-
-/**
- * Whether required-plugin auto-install is running this request.
- *
- * @return bool
- */
-function emptytheme_is_plugin_auto_install_running() {
-	return ! empty( $GLOBALS['emptytheme_plugin_auto_install_running'] );
-}
-
 function emptytheme_install_required_plugins() {
 	if ( ! is_admin() || ! current_user_can( 'install_plugins' ) ) {
 		return;
 	}
 
-	emptytheme_set_plugin_auto_install_running( true );
-
 	emptytheme_install_liteimage_plugin();
 	emptytheme_install_acf_plugin();
+	emptytheme_install_safe_svg_plugin();
 }
 
 function emptytheme_install_liteimage_plugin() {
@@ -55,6 +36,17 @@ function emptytheme_install_acf_plugin() {
 	emptytheme_plugin_install_notices(
 		'Advanced Custom Fields',
 		emptytheme_install_plugin_from_repo( 'advanced-custom-fields', 'advanced-custom-fields/acf.php' )
+	);
+}
+
+function emptytheme_install_safe_svg_plugin() {
+	if ( defined( 'SAFE_SVG_VERSION' ) ) {
+		return;
+	}
+
+	emptytheme_plugin_install_notices(
+		'Safe SVG',
+		emptytheme_install_plugin_from_repo( 'safe-svg', 'safe-svg/safe-svg.php' )
 	);
 }
 

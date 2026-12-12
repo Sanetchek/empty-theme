@@ -200,9 +200,17 @@ function emptytheme_preloader_shortcode( $atts ) {
 		$frequency = emptytheme_get_preloader_option( 'preloader_frequency', 'always' );
 	}
 
-	$allowed_frequencies = array( 'always', 'once_per_session', 'once_per_day', 'once_per_week', 'once_ever' );
+	$allowed_frequencies = array( 'always', 'once_per_session', 'once_per_day', 'once_per_week', 'once_ever', 'for_styling' );
 	if ( ! in_array( $frequency, $allowed_frequencies, true ) ) {
 		$frequency = 'always';
+	}
+
+	$delay = 0;
+	if ( function_exists( 'emptytheme_get_preloader_option' ) ) {
+		$delay = absint( emptytheme_get_preloader_option( 'preloader_delay', 0 ) );
+		if ( $delay > 60 ) {
+			$delay = 60;
+		}
 	}
 
 	$classes = array( 'site-preloader' );
@@ -235,6 +243,25 @@ function emptytheme_preloader_shortcode( $atts ) {
 		$image_id = absint( emptytheme_get_option( 'logo_id' ) );
 	}
 
+	$max_width  = 0;
+	$max_height = 60;
+	if ( function_exists( 'emptytheme_sanitize_preloader_image_max_size' ) ) {
+		$max_width  = emptytheme_sanitize_preloader_image_max_size(
+			emptytheme_get_preloader_option( 'preloader_image_max_width', 0 ),
+			0
+		);
+		$max_height = emptytheme_sanitize_preloader_image_max_size(
+			emptytheme_get_preloader_option( 'preloader_image_max_height', 60 ),
+			60
+		);
+	}
+	// 0 = no limit on that axis (overrides SCSS fallbacks with none).
+	$logo_style = sprintf(
+		'max-width:%s;max-height:%s;width:auto;height:auto;',
+		$max_width > 0 ? ( (int) $max_width ) . 'px' : 'none',
+		$max_height > 0 ? ( (int) $max_height ) . 'px' : 'none'
+	);
+
 	$logo_alt  = get_bloginfo( 'name' );
 	$logo_html = '';
 
@@ -243,44 +270,24 @@ function emptytheme_preloader_shortcode( $atts ) {
 			$image_id = emptytheme_get_attachment_id_translated( $image_id );
 		}
 
-		if ( function_exists( 'liteimage' ) ) {
-			$logo_html = liteimage(
-				$image_id,
-				array(
-					'thumb' => array( 0, 80 ),
-					'args'  => array(
-						'class'    => 'preloader-logo',
-						'alt'      => $logo_alt,
-						'loading'  => 'eager',
-						'decoding' => 'async',
-					),
-				)
-			);
-		} else {
-			$logo_html = wp_get_attachment_image(
-				(int) $image_id,
-				'medium',
-				false,
-				array(
-					'class'    => 'preloader-logo',
-					'alt'      => $logo_alt,
-					'loading'  => 'eager',
-					'decoding' => 'async',
-				)
-			);
+		// Original file URL — liteimage WebP srcset breaks GIF animation.
+		$logo_src = wp_get_attachment_url( (int) $image_id );
+		if ( $logo_src ) {
+			$logo_html = '<img class="preloader-logo" src="' . esc_url( $logo_src ) . '" alt="' . esc_attr( $logo_alt ) . '" style="' . esc_attr( $logo_style ) . '" loading="eager" decoding="async" />';
 		}
 	}
 
 	if ( empty( $logo_html ) ) {
-		$logo_src  = function_exists( 'assets' ) ? assets( 'images/logo.svg' ) : get_template_directory_uri() . '/assets/images/logo.svg';
-		$logo_html = '<img class="preloader-logo" src="' . esc_url( $logo_src ) . '" alt="' . esc_attr( $logo_alt ) . '" width="200" height="60" loading="eager" decoding="async" />';
+		// White logo.svg disappears on the light preloader; use dark default.
+		$logo_src  = function_exists( 'assets' ) ? assets( 'images/logo-dark.svg' ) : get_template_directory_uri() . '/assets/images/logo-dark.svg';
+		$logo_html = '<img class="preloader-logo" src="' . esc_url( $logo_src ) . '" alt="' . esc_attr( $logo_alt ) . '" style="' . esc_attr( $logo_style ) . '" loading="eager" decoding="async" />';
 	}
 
 	$content  = '<p class="preloader-text preloader-text--before">' . esc_html( $text_before ) . '</p>';
 	$content .= $logo_html;
 	$content .= '<div class="preloader-text preloader-text--after">' . wp_kses_post( $text_after ) . '</div>';
 
-	$html  = '<div id="preloader" class="' . esc_attr( implode( ' ', $classes ) ) . '" data-frequency="' . esc_attr( $frequency ) . '" role="status" aria-live="polite" aria-busy="true">';
+	$html  = '<div id="preloader" class="' . esc_attr( implode( ' ', $classes ) ) . '" data-frequency="' . esc_attr( $frequency ) . '" data-delay="' . esc_attr( (string) $delay ) . '" role="status" aria-live="polite" aria-busy="true">';
 	$html .= '<div class="preloader-progress"><div class="preloader-progress-bar"></div></div>';
 	$html .= '<div class="preloader-content">' . $content . '</div>';
 	$html .= '</div>';

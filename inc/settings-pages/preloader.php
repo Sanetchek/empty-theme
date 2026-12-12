@@ -68,6 +68,7 @@ function emptytheme_preloader_settings_init() {
 			'type'              => 'array',
 			'sanitize_callback' => 'emptytheme_sanitize_preloader_options',
 			'default'           => array(),
+			'capability'        => emptytheme_get_settings_page_capability( 'emptytheme-preloader-settings' ),
 		)
 	);
 
@@ -114,9 +115,36 @@ function emptytheme_preloader_settings_init() {
 	);
 
 	add_settings_field(
+		'preloader_delay',
+		__( 'Minimum Display Time', 'emptytheme' ),
+		'emptytheme_preloader_delay_field_callback',
+		'emptytheme-preloader-settings',
+		'emptytheme_preloader_section',
+		array( 'class' => 'preloader-field' )
+	);
+
+	add_settings_field(
 		'preloader_image_id',
 		__( 'Preloader Image', 'emptytheme' ),
 		'emptytheme_preloader_image_field_callback',
+		'emptytheme-preloader-settings',
+		'emptytheme_preloader_section',
+		array( 'class' => 'preloader-field' )
+	);
+
+	add_settings_field(
+		'preloader_image_max_width',
+		__( 'Image Max Width', 'emptytheme' ),
+		'emptytheme_preloader_image_max_width_field_callback',
+		'emptytheme-preloader-settings',
+		'emptytheme_preloader_section',
+		array( 'class' => 'preloader-field' )
+	);
+
+	add_settings_field(
+		'preloader_image_max_height',
+		__( 'Image Max Height', 'emptytheme' ),
+		'emptytheme_preloader_image_max_height_field_callback',
 		'emptytheme-preloader-settings',
 		'emptytheme_preloader_section',
 		array( 'class' => 'preloader-field' )
@@ -175,11 +203,23 @@ function emptytheme_sanitize_preloader_options( $input ) {
 	}
 	$clean['preloader_pages'] = array_values( array_unique( $pages ) );
 
-	$frequency_allowed            = array( 'always', 'once_per_session', 'once_per_day', 'once_per_week', 'once_ever' );
+	$frequency_allowed            = array( 'always', 'once_per_session', 'once_per_day', 'once_per_week', 'once_ever', 'for_styling' );
 	$frequency                    = isset( $input['preloader_frequency'] ) ? sanitize_key( $input['preloader_frequency'] ) : 'always';
 	$clean['preloader_frequency'] = in_array( $frequency, $frequency_allowed, true ) ? $frequency : 'always';
 
+	$delay                      = isset( $input['preloader_delay'] ) ? absint( $input['preloader_delay'] ) : 0;
+	$clean['preloader_delay']   = min( 60, $delay );
+
 	$clean['preloader_image_id'] = isset( $input['preloader_image_id'] ) ? absint( $input['preloader_image_id'] ) : 0;
+
+	$clean['preloader_image_max_width']  = emptytheme_sanitize_preloader_image_max_size(
+		isset( $input['preloader_image_max_width'] ) ? $input['preloader_image_max_width'] : 0,
+		0
+	);
+	$clean['preloader_image_max_height'] = emptytheme_sanitize_preloader_image_max_size(
+		isset( $input['preloader_image_max_height'] ) ? $input['preloader_image_max_height'] : 60,
+		60
+	);
 
 	$clean['preloader_text_before'] = isset( $input['preloader_text_before'] )
 		? sanitize_text_field( $input['preloader_text_before'] )
@@ -189,6 +229,26 @@ function emptytheme_sanitize_preloader_options( $input ) {
 		: '';
 
 	return $clean;
+}
+
+/**
+ * Sanitize preloader image max size. 0 = no limit (auto); otherwise 40–800 px.
+ *
+ * @param mixed $value   Raw value.
+ * @param int   $default Fallback when the field is omitted.
+ * @return int
+ */
+function emptytheme_sanitize_preloader_image_max_size( $value, $default = 0 ) {
+	if ( '' === $value || null === $value ) {
+		return (int) $default;
+	}
+
+	$size = absint( $value );
+	if ( 0 === $size ) {
+		return 0;
+	}
+
+	return max( 40, min( 800, $size ) );
 }
 
 function emptytheme_preloader_section_callback() {
@@ -225,13 +285,14 @@ function emptytheme_preloader_display_field_callback() {
 	?>
 	<fieldset class="preloader-display-options">
 		<?php foreach ( $choices as $value => $label ) : ?>
-			<label style="display:block;margin-bottom:8px;">
+			<label class="preloader-choice">
 				<input type="radio"
 					   name="emptytheme_preloader_options[preloader_display]"
 					   value="<?php echo esc_attr( $value ); ?>"
 					   class="preloader-display-radio"
 					   <?php checked( $display, $value ); ?> />
-				<?php echo esc_html( $label ); ?>
+				<span class="preloader-choice__ui" aria-hidden="true"></span>
+				<span class="preloader-choice__text"><?php echo esc_html( $label ); ?></span>
 			</label>
 		<?php endforeach; ?>
 	</fieldset>
@@ -254,19 +315,43 @@ function emptytheme_preloader_pages_field_callback() {
 		)
 	);
 	?>
-	<select id="preloader_pages"
-			name="emptytheme_preloader_options[preloader_pages][]"
-			multiple
-			size="8"
-			style="min-width:280px;max-width:100%;">
-		<?php foreach ( $pages as $page ) : ?>
-			<option value="<?php echo esc_attr( (string) $page->ID ); ?>" <?php selected( in_array( (int) $page->ID, $selected, true ) ); ?>>
-				<?php echo esc_html( $page->post_title ); ?>
-			</option>
-		<?php endforeach; ?>
-	</select>
+	<div class="preloader-pages-picker">
+		<?php if ( ! empty( $pages ) ) : ?>
+			<label class="screen-reader-text" for="preloader_pages_search">
+				<?php esc_html_e( 'Search pages', 'emptytheme' ); ?>
+			</label>
+			<input type="search"
+				   id="preloader_pages_search"
+				   class="preloader-pages-search"
+				   placeholder="<?php echo esc_attr__( 'Search pages…', 'emptytheme' ); ?>"
+				   autocomplete="off" />
+		<?php endif; ?>
+		<div id="preloader_pages" class="preloader-pages-list">
+			<?php if ( empty( $pages ) ) : ?>
+				<p class="preloader-pages-list__empty">
+					<?php esc_html_e( 'No pages found.', 'emptytheme' ); ?>
+				</p>
+			<?php else : ?>
+				<?php foreach ( $pages as $page ) : ?>
+					<label class="preloader-page-option">
+						<input type="checkbox"
+							   name="emptytheme_preloader_options[preloader_pages][]"
+							   value="<?php echo esc_attr( (string) $page->ID ); ?>"
+							   <?php checked( in_array( (int) $page->ID, $selected, true ) ); ?> />
+						<span class="preloader-page-option__ui" aria-hidden="true"></span>
+						<span class="preloader-page-option__text"><?php echo esc_html( $page->post_title ); ?></span>
+					</label>
+				<?php endforeach; ?>
+			<?php endif; ?>
+		</div>
+		<?php if ( ! empty( $pages ) ) : ?>
+			<p class="preloader-pages-list__no-match" hidden>
+				<?php esc_html_e( 'No matching pages.', 'emptytheme' ); ?>
+			</p>
+		<?php endif; ?>
+	</div>
 	<p class="description">
-		<?php esc_html_e( 'Hold Ctrl/Cmd to select multiple pages. Used only when “Selected pages” is chosen above.', 'emptytheme' ); ?>
+		<?php esc_html_e( 'Click to select one or more pages. Used only when “Selected pages” is chosen above.', 'emptytheme' ); ?>
 	</p>
 	<?php
 }
@@ -279,6 +364,7 @@ function emptytheme_preloader_frequency_field_callback() {
 		'once_per_day'     => __( 'Once per day', 'emptytheme' ),
 		'once_per_week'    => __( 'Once per week', 'emptytheme' ),
 		'once_ever'        => __( 'Only once (until browser data is cleared)', 'emptytheme' ),
+		'for_styling'      => __( 'Always (for styling)', 'emptytheme' ),
 	);
 	?>
 	<select id="preloader_frequency" name="emptytheme_preloader_options[preloader_frequency]">
@@ -289,7 +375,28 @@ function emptytheme_preloader_frequency_field_callback() {
 		<?php endforeach; ?>
 	</select>
 	<p class="description">
-		<?php esc_html_e( 'How often the preloader is shown for the same visitor.', 'emptytheme' ); ?>
+		<?php esc_html_e( 'How often the preloader is shown for the same visitor. “Always (for styling)” never auto-hides.', 'emptytheme' ); ?>
+	</p>
+	<?php
+}
+
+function emptytheme_preloader_delay_field_callback() {
+	$delay = absint( emptytheme_get_preloader_option( 'preloader_delay', 0 ) );
+	if ( $delay > 60 ) {
+		$delay = 60;
+	}
+	?>
+	<input type="number"
+		   id="preloader_delay"
+		   name="emptytheme_preloader_options[preloader_delay]"
+		   value="<?php echo esc_attr( (string) $delay ); ?>"
+		   min="0"
+		   max="60"
+		   step="1"
+		   class="small-text" />
+	<span><?php esc_html_e( 'seconds', 'emptytheme' ); ?></span>
+	<p class="description">
+		<?php esc_html_e( 'Keep the preloader visible at least this long, even if the page loads faster. 0 = hide as soon as the page is ready.', 'emptytheme' ); ?>
 	</p>
 	<?php
 }
@@ -308,20 +415,16 @@ function emptytheme_preloader_image_field_callback() {
 		<div id="preloader_image_preview" class="logo-preview">
 			<?php if ( $image_id ) : ?>
 				<?php
-				echo function_exists( 'liteimage' )
-					? liteimage(
-						$image_id,
-						array(
-							'thumb' => array( 0, 60 ),
-							'args'  => array( 'alt' => get_bloginfo( 'name' ) ),
-						)
-					)
-					: wp_get_attachment_image( $image_id, array( 200, 60 ), false, array( 'alt' => get_bloginfo( 'name' ) ) );
-				?>
+				// Original URL only — liteimage WebP srcset hides/breaks GIF animation.
+				$preview_url = wp_get_attachment_url( $image_id );
+				if ( $preview_url ) :
+					?>
+					<img src="<?php echo esc_url( $preview_url ); ?>"
+						 alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+				<?php endif; ?>
 			<?php else : ?>
-				<img height="60"
-					 src="<?php echo esc_url( get_template_directory_uri() . '/assets/images/logo.svg' ); ?>"
-					 alt="<?php esc_attr_e( 'Uses site logo by default', 'emptytheme' ); ?>" />
+				<img src="<?php echo esc_url( get_template_directory_uri() . '/assets/images/logo-dark.svg' ); ?>"
+					 alt="<?php esc_attr_e( 'Default dark logo for preloader', 'emptytheme' ); ?>" />
 			<?php endif; ?>
 		</div>
 		<div class="logo-upload-buttons">
@@ -335,9 +438,51 @@ function emptytheme_preloader_image_field_callback() {
 			<?php endif; ?>
 		</div>
 		<p class="description">
-			<?php esc_html_e( 'Optional image between the texts. If none is set, the site logo from General Settings is used (then the theme default logo).', 'emptytheme' ); ?>
+			<?php esc_html_e( 'Optional image between the texts. If none is set, the site logo from General Settings is used (then the dark theme logo for the light preloader). Use Max Width / Max Height below to control display size.', 'emptytheme' ); ?>
 		</p>
 	</div>
+	<?php
+}
+
+function emptytheme_preloader_image_max_width_field_callback() {
+	$width = emptytheme_sanitize_preloader_image_max_size(
+		emptytheme_get_preloader_option( 'preloader_image_max_width', 0 ),
+		0
+	);
+	?>
+	<input type="number"
+		   id="preloader_image_max_width"
+		   name="emptytheme_preloader_options[preloader_image_max_width]"
+		   value="<?php echo esc_attr( (string) $width ); ?>"
+		   min="0"
+		   max="800"
+		   step="1"
+		   class="small-text" />
+	<span><?php esc_html_e( 'px', 'emptytheme' ); ?></span>
+	<p class="description">
+		<?php esc_html_e( 'Maximum width on the front end. 0 = auto (no width limit). Default 0.', 'emptytheme' ); ?>
+	</p>
+	<?php
+}
+
+function emptytheme_preloader_image_max_height_field_callback() {
+	$height = emptytheme_sanitize_preloader_image_max_size(
+		emptytheme_get_preloader_option( 'preloader_image_max_height', 60 ),
+		60
+	);
+	?>
+	<input type="number"
+		   id="preloader_image_max_height"
+		   name="emptytheme_preloader_options[preloader_image_max_height]"
+		   value="<?php echo esc_attr( (string) $height ); ?>"
+		   min="0"
+		   max="800"
+		   step="1"
+		   class="small-text" />
+	<span><?php esc_html_e( 'px', 'emptytheme' ); ?></span>
+	<p class="description">
+		<?php esc_html_e( 'Maximum height on the front end. 0 = auto (no height limit). Default 60.', 'emptytheme' ); ?>
+	</p>
 	<?php
 }
 

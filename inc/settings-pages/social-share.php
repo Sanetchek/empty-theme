@@ -3,7 +3,14 @@
 add_action('admin_init', 'emptytheme_social_settings_init');
 function emptytheme_social_settings_init() {
     // Social Share Settings
-    register_setting('emptytheme_social_share_settings_group', 'emptytheme_social_share_options');
+    register_setting(
+        'emptytheme_social_share_settings_group',
+        'emptytheme_social_share_options',
+        array(
+            'type'       => 'array',
+            'capability' => emptytheme_get_settings_page_capability( 'emptytheme-social-share' ),
+        )
+    );
 
     add_settings_section(
         'emptytheme_social_share_section',

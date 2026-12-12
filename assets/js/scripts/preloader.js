@@ -10,10 +10,34 @@
 	var STORAGE_KEY = 'emptytheme_preloader_seen';
 	var DAY_MS = 24 * 60 * 60 * 1000;
 	var WEEK_MS = 7 * DAY_MS;
+	var COMPLETE_HOLD_MS = 200;
 	var hideScheduled = false;
 
 	function getPreloader() {
 		return document.getElementById('preloader');
+	}
+
+	function getProgressBar(preloader) {
+		return preloader ? preloader.querySelector('.preloader-progress-bar') : null;
+	}
+
+	function readDelayMs(preloader) {
+		var seconds = parseInt(preloader.getAttribute('data-delay') || '0', 10);
+		if (isNaN(seconds) || seconds < 0) {
+			seconds = 0;
+		}
+		if (seconds > 60) {
+			seconds = 60;
+		}
+		return seconds * 1000;
+	}
+
+	function setBarWidth(bar, percent, durationMs) {
+		if (!bar) {
+			return;
+		}
+		bar.style.transitionDuration = Math.max(0, durationMs) + 'ms';
+		bar.style.width = percent + '%';
 	}
 
 	function readSeen() {
@@ -50,7 +74,7 @@
 	}
 
 	function shouldSkip(frequency) {
-		if (!frequency || frequency === 'always') {
+		if (!frequency || frequency === 'always' || frequency === 'for_styling') {
 			return false;
 		}
 
@@ -77,7 +101,7 @@
 	}
 
 	function markSeen(frequency) {
-		if (!frequency || frequency === 'always') {
+		if (!frequency || frequency === 'always' || frequency === 'for_styling') {
 			return;
 		}
 
@@ -132,19 +156,68 @@
 		}, 400);
 	}
 
-	function showUntilLoad(preloader) {
+	function completeAndHide(preloader, frequency) {
+		var bar = getProgressBar(preloader);
+		setBarWidth(bar, 100, 150);
+		markSeen(frequency);
+		window.setTimeout(hidePreloader, COMPLETE_HOLD_MS);
+	}
+
+	function showForStyling(preloader) {
+		var bar = getProgressBar(preloader);
+		var delayMs = readDelayMs(preloader);
+		var fillMs = delayMs > 0 ? delayMs : 2000;
+
 		preloader.classList.remove('hidden', 'removed');
 		preloader.style.display = 'flex';
+		setBarWidth(bar, 0, 0);
 
-		window.addEventListener('load', function () {
-			markSeen(preloader.getAttribute('data-frequency') || 'always');
-			hidePreloader();
+		window.requestAnimationFrame(function () {
+			setBarWidth(bar, 100, fillMs);
+		});
+	}
+
+	function showUntilLoad(preloader) {
+		var bar = getProgressBar(preloader);
+		var delayMs = readDelayMs(preloader);
+		var startedAt = Date.now();
+		var loaded = false;
+		var finished = false;
+		var frequency = preloader.getAttribute('data-frequency') || 'always';
+
+		preloader.classList.remove('hidden', 'removed');
+		preloader.style.display = 'flex';
+		setBarWidth(bar, 0, 0);
+
+		window.requestAnimationFrame(function () {
+			var waitMs = Math.max(delayMs, 800);
+			setBarWidth(bar, 85, waitMs);
 		});
 
-		window.setTimeout(function () {
-			markSeen(preloader.getAttribute('data-frequency') || 'always');
-			hidePreloader();
-		}, 5000);
+		function tryFinish() {
+			if (finished || !loaded) {
+				return;
+			}
+			var elapsed = Date.now() - startedAt;
+			var remaining = delayMs - elapsed;
+			if (remaining > 0) {
+				window.setTimeout(tryFinish, remaining);
+				return;
+			}
+			finished = true;
+			completeAndHide(preloader, frequency);
+		}
+
+		function onLoad() {
+			loaded = true;
+			tryFinish();
+		}
+
+		if (document.readyState === 'complete') {
+			onLoad();
+		} else {
+			window.addEventListener('load', onLoad);
+		}
 	}
 
 	function initPreloader() {
@@ -158,6 +231,11 @@
 
 		if (shouldSkip(frequency)) {
 			removePreloader(preloader);
+			return;
+		}
+
+		if (frequency === 'for_styling') {
+			showForStyling(preloader);
 			return;
 		}
 

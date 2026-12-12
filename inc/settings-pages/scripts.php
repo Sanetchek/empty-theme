@@ -35,7 +35,14 @@ function emptytheme_migrate_scripts_data() {
 add_action('admin_init', 'emptytheme_scripts_settings_init');
 function emptytheme_scripts_settings_init() {
     // Scripts Settings
-    register_setting('emptytheme_scripts_settings_group', 'emptytheme_scripts_options');
+    register_setting(
+        'emptytheme_scripts_settings_group',
+        'emptytheme_scripts_options',
+        array(
+            'type'       => 'array',
+            'capability' => emptytheme_get_settings_page_capability( 'emptytheme-scripts-settings' ),
+        )
+    );
 
     add_settings_section(
         'emptytheme_scripts_section',

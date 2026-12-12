@@ -41,7 +41,7 @@
 	height: 100%;
 	width: 0;
 	background: var(--color-dark, #1f1f1f);
-	animation: emptytheme-preloader-progress 2.4s ease-in-out infinite;
+	transition: width linear;
 }
 
 .preloader-content {
@@ -56,8 +56,9 @@
 
 .preloader-logo {
 	display: block;
-	max-width: min(220px, 60vw);
-	max-height: 80px;
+	// Soft fallbacks; settings apply inline max-width / max-height.
+	max-width: none;
+	max-height: 60px;
 	width: auto;
 	height: auto;
 }
@@ -103,14 +104,3 @@
 	}
 }
 
-@keyframes emptytheme-preloader-progress {
-	0% {
-		width: 0%;
-	}
-	50% {
-		width: 70%;
-	}
-	100% {
-		width: 100%;
-	}
-}

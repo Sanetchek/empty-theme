@@ -40,18 +40,33 @@ foreach ($helperNeedles as $needle) {
 	}
 }
 
-$tabSlugs = array(
+$registryPath = $themeDir . '/inc/settings-pages/settings-access.php';
+$registry     = @file_get_contents($registryPath);
+$tabSlugs     = array(
 	'emptytheme-general-settings',
 	'emptytheme-preloader-settings',
 	'emptytheme-scripts-settings',
 	'emptytheme-social-share',
+	'emptytheme-admin-access',
+	'emptytheme-settings-access',
 );
 
+if (false === $registry || false === strpos($registry, 'function emptytheme_get_theme_settings_pages')) {
+	fwrite(STDERR, "settings-access.php should define emptytheme_get_theme_settings_pages.\n");
+	$failed = true;
+}
+
 foreach ($tabSlugs as $slug) {
-	if (false === strpos($settings, "'{$slug}'")) {
-		fwrite(STDERR, "emptytheme_get_settings_tabs should include {$slug}.\n");
+	if (false === $registry || false === strpos($registry, "'{$slug}'")) {
+		fwrite(STDERR, "Theme settings registry should include {$slug}.\n");
 		$failed = true;
 	}
+}
+
+if (false === strpos($settings, 'emptytheme_get_theme_settings_page_defs')
+	&& false === strpos($settings, 'emptytheme_user_can_view_settings_page')) {
+	fwrite(STDERR, "__settings.php tabs should use settings page ACL helpers.\n");
+	$failed = true;
 }
 
 $pageFiles = array(
@@ -59,6 +74,8 @@ $pageFiles = array(
 	'inc/settings-pages/preloader.php',
 	'inc/settings-pages/scripts.php',
 	'inc/settings-pages/social-share.php',
+	'inc/settings-pages/admin-access.php',
+	'inc/settings-pages/settings-access.php',
 );
 
 foreach ($pageFiles as $rel) {

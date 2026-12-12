@@ -13,98 +13,6 @@ if ( ! defined( '_S_VERSION' ) ) {
 }
 
 /**
- * Check if required plugins are active
- */
-function emptytheme_check_required_plugins() {
-	$missing_plugins = array();
-
-	// Check if LiteImage plugin is active
-	if ( ! function_exists( 'liteimage' ) ) {
-		$missing_plugins[] = 'LiteImage';
-	}
-
-	// Check if ACF plugin is active
-	if ( ! function_exists( 'acf_add_local_field_group' ) ) {
-		$missing_plugins[] = 'Advanced Custom Fields';
-	}
-
-	if ( ! empty( $missing_plugins ) ) {
-		$skip_admin_notice = function_exists( 'emptytheme_is_plugin_auto_install_running' )
-			&& emptytheme_is_plugin_auto_install_running();
-
-		// Only add admin notice once to prevent duplicates.
-		// Skip while auto-install runs on theme activation (plugins may not be loaded yet).
-		static $notice_added = false;
-		if ( ! $notice_added && ! $skip_admin_notice ) {
-			add_action(
-				'admin_notices',
-				static function () use ( $missing_plugins ) {
-					emptytheme_required_plugins_notice( $missing_plugins );
-				}
-			);
-			$notice_added = true;
-		}
-
-		if ( ! $skip_admin_notice ) {
-			add_action( 'wp_footer', 'emptytheme_required_plugin_frontend_notice' );
-		}
-
-		return false;
-	}
-
-	return true;
-}
-
-/**
- * Admin notice for missing required plugins
- */
-function emptytheme_required_plugins_notice( $missing_plugins ) {
-	$plugin_names = implode( ', ', $missing_plugins );
-
-	echo '<div class="notice notice-error is-dismissible">';
-	/* translators: %s: List of plugin names */
-	echo '<p><strong>' . esc_html( sprintf( __( 'The emptytheme theme requires the following plugins to work correctly: %s', 'emptytheme' ), $plugin_names ) ) . '</strong></p>';
-	echo '<p>' . esc_html__( 'Please install and activate them from the Plugins screen.', 'emptytheme' ) . '</p>';
-	echo '<p><a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">' . esc_html__( 'Plugin management', 'emptytheme' ) . '</a></p>';
-	echo '</div>';
-}
-
-/**
- * Frontend notice for missing required plugin
- */
-function emptytheme_required_plugin_frontend_notice() {
-	if ( current_user_can( 'manage_options' ) ) {
-		echo '<div style="position: fixed; top: 32px; right: 20px; background: #dc3232; color: white; padding: 15px; border-radius: 4px; z-index: 999999; max-width: 300px;">';
-		echo '<strong>' . esc_html__( 'Theme Error:', 'emptytheme' ) . '</strong><br>';
-		echo esc_html__( 'The emptytheme theme requires the LiteImage plugin to work correctly!', 'emptytheme' );
-		echo '<br><a href="' . esc_url( admin_url( 'plugins.php' ) ) . '" style="color: white; text-decoration: underline;">' . esc_html__( 'Plugin management', 'emptytheme' ) . '</a>';
-		echo '</div>';
-	}
-}
-
-// After check_theme_switched (init 99) so auto-install can set its skip flag first.
-add_action( 'init', 'emptytheme_check_required_plugins', 100 );
-
-/**
- * Prevent theme from working without required plugin (optional strict mode)
- * Uncomment the following lines if you want to completely disable theme functionality
- */
-function emptytheme_strict_mode_check() {
-	if (!emptytheme_check_required_plugins()) {
-		add_action('template_redirect', function() {
-			if (!current_user_can('manage_options')) {
-				wp_die(
-					'<h1>emptytheme theme requires LiteImage plugin</h1><p>For the theme to work correctly, you need to install and activate the LiteImage plugin.</p><p><a href="' . admin_url('plugins.php') . '">Go to plugin management</a></p>',
-					'Requires LiteImage plugin',
-					array('response' => 503)
-				);
-			}
-		});
-	}
-}
-add_action( 'init', 'emptytheme_strict_mode_check', 100 );
-
-/**
  * Sets up theme defaults and registers support for various WordPress features.
  *
  * Note that this function is hooked into the after_setup_theme hook, which
@@ -292,7 +200,7 @@ require get_template_directory() . '/inc/__hooks.php';
 require get_template_directory() . '/inc/__ajax.php';
 
 /**
- * Required plugin auto-installation.
+ * Plugin auto-installation on theme switch.
  */
 require get_template_directory() . '/inc/__plugin-installer.php';
 
@@ -315,11 +223,6 @@ require get_template_directory() . '/inc/__breadcrumbs.php';
  * Utils.
  */
 require get_template_directory() . '/inc/__utils.php';
-
-/**
- * Sidebar helpers.
- */
-require get_template_directory() . '/inc/utils/__sidebar-helpers.php';
 
 /**
  * Optimization.

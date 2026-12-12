@@ -222,6 +222,13 @@
 
         // Initialize media library for logo upload
         initMediaLibrary();
+
+        // Sync TinyMCE into the textarea before Settings API save.
+        $('.theme-settings form').on('submit', function() {
+            if (typeof tinymce !== 'undefined') {
+                tinymce.triggerSave();
+            }
+        });
     }
 
     /**
@@ -368,8 +375,43 @@
             syncPreloaderPagesField(false);
         });
 
+        $(document).on('input search', '#preloader_pages_search', function() {
+            filterPreloaderPages($(this).val());
+        });
+
         // Initial state
         syncPreloaderFieldsVisibility(true);
+        if ($('#maintenance_mode').is(':checked')) {
+            $('.maintenance-field').show();
+        } else {
+            $('.maintenance-field').hide();
+        }
+    }
+
+    /**
+     * Filter preloader page checkboxes by title (does not change checked state).
+     *
+     * @param {string} query Search string
+     */
+    function filterPreloaderPages(query) {
+        const needle = String(query || '').trim().toLowerCase();
+        const $options = $('.preloader-page-option');
+        let visible = 0;
+
+        $options.each(function() {
+            const title = $(this).find('.preloader-page-option__text').text().toLowerCase();
+            const match = !needle || title.indexOf(needle) !== -1;
+            // Keep CSS flex: avoid jQuery .show() forcing display:block.
+            this.style.display = match ? '' : 'none';
+            if (match) {
+                visible += 1;
+            }
+        });
+
+        const $noMatch = $('.preloader-pages-list__no-match');
+        if ($noMatch.length) {
+            $noMatch.prop('hidden', visible > 0 || !needle);
+        }
     }
 
     /**
@@ -414,7 +456,9 @@
      * Show maintenance-related fields
      */
     function showMaintenanceFields() {
-        $('.maintenance-field').slideDown();
+        $('.maintenance-field').slideDown(400, function() {
+            reinitMaintenanceContactEditor();
+        });
         showMaintenanceWarning();
     }
 
@@ -424,6 +468,18 @@
     function hideMaintenanceFields() {
         $('.maintenance-field').slideUp();
         hideMaintenanceWarning();
+    }
+
+    /**
+     * Re-bind TinyMCE after the maintenance row becomes visible.
+     */
+    function reinitMaintenanceContactEditor() {
+        if (typeof tinymce === 'undefined' || !tinymce.get('maintenance_contact')) {
+            return;
+        }
+
+        tinymce.execCommand('mceRemoveEditor', true, 'maintenance_contact');
+        tinymce.execCommand('mceAddEditor', true, 'maintenance_contact');
     }
 
     /**
@@ -530,7 +586,7 @@
                 $('#logo_id').val(attachment.id);
 
                 // Update the preview with the selected image
-                $('#logo_preview').html(`<img src="${attachment.url}" alt="${attachment.alt}" style="max-width: 200px; height: auto;" />`);
+                $('#logo_preview').html(`<img src="${attachment.url}" alt="${attachment.alt}" style="max-width: 100%; max-height: 200px; width: auto; height: auto;" />`);
 
                 // Update button text
                 $('#upload_logo_button').text(emptytheme_admin.strings.change_logo);
@@ -553,7 +609,7 @@
             $('#logo_id').val('');
 
             // Reset preview to default logo
-            $('#logo_preview').html(`<img src="${emptytheme_admin.template_url}/assets/images/logo.svg" alt="Default Logo" style="max-width: 200px; height: auto;" />`);
+            $('#logo_preview').html(`<img src="${emptytheme_admin.template_url}/assets/images/logo.svg" alt="Default Logo" style="max-width: 100%; max-height: 200px; width: auto; height: auto;" />`);
 
             // Update button text
             $('#upload_logo_button').text(emptytheme_admin.strings.upload_logo);
@@ -585,7 +641,7 @@
                 const attachment = preloaderMediaUploader.state().get('selection').first().toJSON();
 
                 $('#preloader_image_id').val(attachment.id);
-                $('#preloader_image_preview').html(`<img src="${attachment.url}" alt="${attachment.alt}" style="max-width: 200px; height: auto;" />`);
+                $('#preloader_image_preview').html(`<img src="${attachment.url}" alt="${attachment.alt}" style="max-width: 100%; max-height: 200px; width: auto; height: auto;" />`);
                 $('#upload_preloader_image_button').text(emptytheme_admin.strings.change_image);
 
                 if (!$('#remove_preloader_image_button').length) {
@@ -600,9 +656,54 @@
             e.preventDefault();
 
             $('#preloader_image_id').val('');
-            $('#preloader_image_preview').html(`<img src="${emptytheme_admin.template_url}/assets/images/logo.svg" alt="Uses site logo by default" style="max-width: 200px; height: auto;" />`);
+            $('#preloader_image_preview').html(`<img src="${emptytheme_admin.template_url}/assets/images/logo-dark.svg" alt="Default dark logo for preloader" style="max-width: 100%; max-height: 200px; width: auto; height: auto;" />`);
             $('#upload_preloader_image_button').text(emptytheme_admin.strings.upload_image);
             $('#remove_preloader_image_button').remove();
+        });
+
+        let maintenanceMediaUploader;
+
+        $('#upload_maintenance_logo_button').on('click', function(e) {
+            e.preventDefault();
+
+            if (maintenanceMediaUploader) {
+                maintenanceMediaUploader.open();
+                return;
+            }
+
+            maintenanceMediaUploader = wp.media({
+                title: emptytheme_admin.strings.upload_title,
+                button: {
+                    text: emptytheme_admin.strings.upload_button
+                },
+                multiple: false,
+                library: {
+                    type: 'image'
+                }
+            });
+
+            maintenanceMediaUploader.on('select', function() {
+                const attachment = maintenanceMediaUploader.state().get('selection').first().toJSON();
+
+                $('#maintenance_logo_id').val(attachment.id);
+                $('#maintenance_logo_preview').html(`<img src="${attachment.url}" alt="${attachment.alt}" style="max-width: 100%; max-height: 200px; width: auto; height: auto;" />`);
+                $('#upload_maintenance_logo_button').text(emptytheme_admin.strings.change_logo);
+
+                if (!$('#remove_maintenance_logo_button').length) {
+                    $('#upload_maintenance_logo_button').after(`<button type="button" class="button button-link-delete" id="remove_maintenance_logo_button">${emptytheme_admin.strings.remove_logo}</button>`);
+                }
+            });
+
+            maintenanceMediaUploader.open();
+        });
+
+        $(document).on('click', '#remove_maintenance_logo_button', function(e) {
+            e.preventDefault();
+
+            $('#maintenance_logo_id').val('');
+            $('#maintenance_logo_preview').html(`<img src="${emptytheme_admin.template_url}/assets/images/logo.svg" alt="Default Logo" style="max-width: 100%; max-height: 200px; width: auto; height: auto;" />`);
+            $('#upload_maintenance_logo_button').text(emptytheme_admin.strings.upload_logo);
+            $('#remove_maintenance_logo_button').remove();
         });
     }
 

@@ -11,6 +11,7 @@ function emptytheme_general_settings_init() {
             'type'              => 'array',
             'sanitize_callback' => 'emptytheme_sanitize_general_options',
             'default'           => array(),
+            'capability'        => emptytheme_get_settings_page_capability( 'emptytheme-general-settings' ),
         )
     );
 
@@ -92,6 +93,42 @@ function emptytheme_general_settings_init() {
         'emptytheme-general-settings',
         'emptytheme_general_section'
     );
+
+    add_settings_field(
+        'maintenance_logo_id',
+        __('Maintenance Logo', 'emptytheme'),
+        'emptytheme_maintenance_logo_field_callback',
+        'emptytheme-general-settings',
+        'emptytheme_general_section',
+        array( 'class' => 'maintenance-field' )
+    );
+
+    add_settings_field(
+        'maintenance_logo_max_width',
+        __('Logo Max Width', 'emptytheme'),
+        'emptytheme_maintenance_logo_max_width_field_callback',
+        'emptytheme-general-settings',
+        'emptytheme_general_section',
+        array( 'class' => 'maintenance-field' )
+    );
+
+    add_settings_field(
+        'maintenance_logo_max_height',
+        __('Logo Max Height', 'emptytheme'),
+        'emptytheme_maintenance_logo_max_height_field_callback',
+        'emptytheme-general-settings',
+        'emptytheme_general_section',
+        array( 'class' => 'maintenance-field' )
+    );
+
+    add_settings_field(
+        'maintenance_contact',
+        __('Maintenance Contact', 'emptytheme'),
+        'emptytheme_maintenance_contact_field_callback',
+        'emptytheme-general-settings',
+        'emptytheme_general_section',
+        array( 'class' => 'maintenance-field' )
+    );
 }
 
 /**
@@ -143,6 +180,24 @@ function emptytheme_sanitize_general_options( $input ) {
 	$clean['copyright']   = isset( $input['copyright'] ) ? sanitize_text_field( $input['copyright'] ) : '';
 
 	$clean['maintenance_mode'] = ! empty( $input['maintenance_mode'] ) ? 1 : 0;
+	$clean['maintenance_logo_id'] = isset( $input['maintenance_logo_id'] )
+		? absint( $input['maintenance_logo_id'] )
+		: 0;
+	$clean['maintenance_logo_max_width'] = function_exists( 'emptytheme_sanitize_preloader_image_max_size' )
+		? emptytheme_sanitize_preloader_image_max_size(
+			isset( $input['maintenance_logo_max_width'] ) ? $input['maintenance_logo_max_width'] : 0,
+			0
+		)
+		: absint( $input['maintenance_logo_max_width'] ?? 0 );
+	$clean['maintenance_logo_max_height'] = function_exists( 'emptytheme_sanitize_preloader_image_max_size' )
+		? emptytheme_sanitize_preloader_image_max_size(
+			isset( $input['maintenance_logo_max_height'] ) ? $input['maintenance_logo_max_height'] : 60,
+			60
+		)
+		: absint( $input['maintenance_logo_max_height'] ?? 60 );
+	$clean['maintenance_contact'] = isset( $input['maintenance_contact'] )
+		? wp_kses_post( $input['maintenance_contact'] )
+		: '';
 
 	return $clean;
 }
@@ -160,11 +215,11 @@ function emptytheme_logo_field_callback() {
         <div id="logo_preview" class="logo-preview">
             <?php if ($logo_id) : ?>
                 <?php echo function_exists('liteimage') ? liteimage($logo_id, [
-                    'thumb' => [0, 60],
+                    'thumb' => [0, 200],
                     'args' => ['alt' => get_bloginfo('name')]
-                ]) : get_image($logo_id, [0, 60], ['alt' => get_bloginfo('name')]); ?>
+                ]) : get_image($logo_id, [0, 200], ['alt' => get_bloginfo('name')]); ?>
             <?php else : ?>
-                <img height="60" src="<?php echo get_template_directory_uri(); ?>/assets/images/logo.svg" alt="<?php _e('Default Logo', 'emptytheme'); ?>" />
+                <img src="<?php echo esc_url( get_template_directory_uri() . '/assets/images/logo.svg' ); ?>" alt="<?php esc_attr_e('Default Logo', 'emptytheme'); ?>" />
             <?php endif; ?>
         </div>
         <div class="logo-upload-buttons">
@@ -328,6 +383,110 @@ function emptytheme_maintenance_mode_field_callback() {
     );
     ?>
     <?php
+}
+
+function emptytheme_maintenance_logo_field_callback() {
+	$options = get_option( 'emptytheme_general_options' );
+	$logo_id = isset( $options['maintenance_logo_id'] ) ? $options['maintenance_logo_id'] : '';
+	if ( function_exists( 'emptytheme_get_attachment_id_translated' ) ) {
+		$logo_id = emptytheme_get_attachment_id_translated( $logo_id );
+	}
+	?>
+	<div class="logo-upload-field">
+		<input type="hidden" id="maintenance_logo_id" name="emptytheme_general_options[maintenance_logo_id]" value="<?php echo esc_attr( $logo_id ); ?>" />
+		<div id="maintenance_logo_preview" class="logo-preview">
+			<?php if ( $logo_id ) : ?>
+				<?php
+				echo function_exists( 'liteimage' ) ? liteimage(
+					$logo_id,
+					array(
+						'thumb' => array( 0, 200 ),
+						'args'  => array( 'alt' => get_bloginfo( 'name' ) ),
+					)
+				) : get_image( $logo_id, array( 0, 200 ), array( 'alt' => get_bloginfo( 'name' ) ) );
+				?>
+			<?php else : ?>
+				<img src="<?php echo esc_url( get_template_directory_uri() . '/assets/images/logo.svg' ); ?>" alt="<?php esc_attr_e( 'Default Logo', 'emptytheme' ); ?>" />
+			<?php endif; ?>
+		</div>
+		<div class="logo-upload-buttons">
+			<button type="button" class="button button-secondary" id="upload_maintenance_logo_button">
+				<?php echo $logo_id ? esc_html__( 'Change Logo', 'emptytheme' ) : esc_html__( 'Upload Logo', 'emptytheme' ); ?>
+			</button>
+			<?php if ( $logo_id ) : ?>
+				<button type="button" class="button button-link-delete" id="remove_maintenance_logo_button">
+					<?php esc_html_e( 'Remove Logo', 'emptytheme' ); ?>
+				</button>
+			<?php endif; ?>
+		</div>
+		<?php
+		emptytheme_settings_field_hint(
+			__( 'Optional logo for the dark maintenance page. Leave empty to use the site logo. Use Max Width / Max Height below to control display size.', 'emptytheme' )
+		);
+		?>
+	</div>
+	<?php
+}
+
+function emptytheme_maintenance_logo_max_width_field_callback() {
+	$width = function_exists( 'emptytheme_sanitize_preloader_image_max_size' )
+		? emptytheme_sanitize_preloader_image_max_size( emptytheme_get_option( 'maintenance_logo_max_width', 0 ), 0 )
+		: absint( emptytheme_get_option( 'maintenance_logo_max_width', 0 ) );
+	?>
+	<input type="number"
+		   id="maintenance_logo_max_width"
+		   name="emptytheme_general_options[maintenance_logo_max_width]"
+		   value="<?php echo esc_attr( (string) $width ); ?>"
+		   min="0"
+		   max="800"
+		   step="1"
+		   class="small-text" />
+	<span><?php esc_html_e( 'px', 'emptytheme' ); ?></span>
+	<p class="description">
+		<?php esc_html_e( 'Maximum width on the front end. 0 = auto (no width limit). Default 0.', 'emptytheme' ); ?>
+	</p>
+	<?php
+}
+
+function emptytheme_maintenance_logo_max_height_field_callback() {
+	$height = function_exists( 'emptytheme_sanitize_preloader_image_max_size' )
+		? emptytheme_sanitize_preloader_image_max_size( emptytheme_get_option( 'maintenance_logo_max_height', 60 ), 60 )
+		: absint( emptytheme_get_option( 'maintenance_logo_max_height', 60 ) );
+	?>
+	<input type="number"
+		   id="maintenance_logo_max_height"
+		   name="emptytheme_general_options[maintenance_logo_max_height]"
+		   value="<?php echo esc_attr( (string) $height ); ?>"
+		   min="0"
+		   max="800"
+		   step="1"
+		   class="small-text" />
+	<span><?php esc_html_e( 'px', 'emptytheme' ); ?></span>
+	<p class="description">
+		<?php esc_html_e( 'Maximum height on the front end. 0 = auto (no height limit). Default 60.', 'emptytheme' ); ?>
+	</p>
+	<?php
+}
+
+function emptytheme_maintenance_contact_field_callback() {
+	$value = (string) emptytheme_get_option( 'maintenance_contact', '' );
+
+	wp_editor(
+		$value,
+		'maintenance_contact',
+		array(
+			'textarea_name' => 'emptytheme_general_options[maintenance_contact]',
+			'textarea_rows' => 5,
+			'media_buttons' => false,
+			'teeny'         => true,
+			'quicktags'     => true,
+		)
+	);
+	?>
+	<p class="description">
+		<?php esc_html_e( 'Optional contact info shown on the maintenance page. Leave empty to use phone and email from General Settings.', 'emptytheme' ); ?>
+	</p>
+	<?php
 }
 
 // General Settings page callback

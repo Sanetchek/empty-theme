@@ -155,10 +155,7 @@ function emptytheme_admin_enqueue_scripts($hook) {
     }
 
     wp_enqueue_media();
-
-    if ( false !== strpos( $hook, 'emptytheme-preloader-settings' ) ) {
-        wp_enqueue_editor();
-    }
+    wp_enqueue_editor();
 
     wp_enqueue_script(
         'emptytheme-admin',
