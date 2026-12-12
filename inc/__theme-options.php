@@ -41,14 +41,52 @@ function emptytheme_output_footer_scripts() {
     }
 }
 
-// Output preloader
-add_action('wp_footer', 'emptytheme_output_preloader');
-function emptytheme_output_preloader() {
-    $preloader_enabled = emptytheme_get_option('preloader_enabled');
+/**
+ * Whether the preloader should render on the current request.
+ *
+ * @return bool
+ */
+function emptytheme_should_show_preloader() {
+	if ( ! function_exists( 'emptytheme_get_preloader_option' ) || ! emptytheme_get_preloader_option( 'preloader_enabled' ) ) {
+		return false;
+	}
 
-    if ($preloader_enabled) {
-        echo do_shortcode('[theme_preloader]');
-    }
+	$display = emptytheme_get_preloader_option( 'preloader_display', 'entire_site' );
+	$allowed = array( 'entire_site', 'front_page', 'selected_pages' );
+	if ( ! in_array( $display, $allowed, true ) ) {
+		$display = 'entire_site';
+	}
+
+	if ( 'entire_site' === $display ) {
+		return true;
+	}
+
+	if ( 'front_page' === $display ) {
+		return is_front_page();
+	}
+
+	$pages = emptytheme_get_preloader_option( 'preloader_pages', array() );
+	if ( ! is_array( $pages ) ) {
+		$pages = array();
+	}
+	$pages = array_filter( array_map( 'absint', $pages ) );
+
+	if ( empty( $pages ) ) {
+		return false;
+	}
+
+	return is_page( $pages );
+}
+
+// Output preloader early so it covers first paint.
+add_action( 'wp_body_open', 'emptytheme_output_preloader', 1 );
+function emptytheme_output_preloader() {
+	if ( ! emptytheme_should_show_preloader() ) {
+		return;
+	}
+
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcode returns escaped HTML.
+	echo do_shortcode( '[theme_preloader]' );
 }
 
 // Maintenance mode functionality
@@ -57,10 +95,14 @@ function emptytheme_maintenance_mode_check() {
     $maintenance_mode = emptytheme_get_option('maintenance_mode');
 
     if ($maintenance_mode && !is_user_logged_in() && !current_user_can('administrator')) {
-        // Set 503 status
-        status_header(503);
+        if (!defined('EMPTYTHEME_MAINTENANCE')) {
+            define('EMPTYTHEME_MAINTENANCE', true);
+        }
 
-        // Load maintenance template
+        status_header(503);
+        nocache_headers();
+        header('Retry-After: 3600');
+
         get_template_part('template-parts/maintenance');
         exit;
     }
@@ -104,12 +146,20 @@ function emptytheme_maintenance_mode_admin_dashboard_notice() {
 // Enqueue admin scripts and styles for media uploader
 add_action('admin_enqueue_scripts', 'emptytheme_admin_enqueue_scripts');
 function emptytheme_admin_enqueue_scripts($hook) {
-    // Only load on our settings page
-    if ($hook !== 'toplevel_page_emptytheme-general-settings') {
+    // General (toplevel) + Preloader submenu.
+    if (
+        false === strpos( $hook, 'emptytheme-general-settings' )
+        && false === strpos( $hook, 'emptytheme-preloader-settings' )
+    ) {
         return;
     }
 
     wp_enqueue_media();
+
+    if ( false !== strpos( $hook, 'emptytheme-preloader-settings' ) ) {
+        wp_enqueue_editor();
+    }
+
     wp_enqueue_script(
         'emptytheme-admin',
         get_template_directory_uri() . '/assets/js/options-page.js',
@@ -135,7 +185,12 @@ function emptytheme_admin_enqueue_scripts($hook) {
             'upload_button' => __('Use this logo', 'emptytheme'),
             'remove_logo' => __('Remove Logo', 'emptytheme'),
             'change_logo' => __('Change Logo', 'emptytheme'),
-            'upload_logo' => __('Upload Logo', 'emptytheme')
+            'upload_logo' => __('Upload Logo', 'emptytheme'),
+            'upload_image_title' => __('Choose or Upload Image', 'emptytheme'),
+            'upload_image_button' => __('Use this image', 'emptytheme'),
+            'remove_image' => __('Remove Image', 'emptytheme'),
+            'change_image' => __('Change Image', 'emptytheme'),
+            'upload_image' => __('Upload Image', 'emptytheme'),
         )
     ));
 }

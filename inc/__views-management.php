@@ -28,11 +28,6 @@ function emptytheme_add_views_column_to_custom_post_types() {
 }
 
 function emptytheme_add_views_column($columns) {
-    // Skip testimonials - views will be added in __custom-columns.php
-    if (isset($columns['star_rating'])) {
-        return $columns;
-    }
-
     // Check if current user can read posts of this type
     global $current_screen;
     if (!$current_screen || !current_user_can('edit_posts')) {

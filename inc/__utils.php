@@ -83,30 +83,16 @@ function part($file_name = '', $args = []) {
 	get_template_part( "template-parts/{$file_name}", '', $args );
 }
 
-// Include the buttons utility file
-require_once get_template_directory() . '/inc/utils/__buttons.php';
 // Include the logo utility file
 require_once get_template_directory() . '/inc/utils/__show-logo.php';
-// Include the burger menu utility file
-require_once get_template_directory() . '/inc/utils/__show-burger-menu.php';
-// Include the mobile menu utility file
-require_once get_template_directory() . '/inc/utils/__show-mobile-menu.php';
 // Include the truncate string utility file
 require_once get_template_directory() . '/inc/utils/__truncate-string.php';
 // Include the countries array utility file
 require_once get_template_directory() . '/inc/utils/__countries.php';
 // Include the show count page view utility file
 require_once get_template_directory() . '/inc/utils/__show-count-page-view.php';
-// Include the show accordion utility file
-require_once get_template_directory() . '/inc/utils/__show-accordion.php';
 // Include the generate example phone number utility file
 require_once get_template_directory() . '/inc/utils/__generate-example-phone-number.php';
-// Include the search form helpers utility file
-require_once get_template_directory() . '/inc/utils/__search-form-helpers.php';
-// Include the form helpers utility file
-require_once get_template_directory() . '/inc/utils/__form-helpers.php';
-// Include the 404 helpers utility file
-require_once get_template_directory() . '/inc/utils/__404-helpers.php';
 
 /**
  * Return translated value for a General option (WPML-aware).

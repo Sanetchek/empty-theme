@@ -200,9 +200,6 @@
         // Add field validation
         addFieldValidation();
 
-        // Add auto-save functionality
-        addAutoSave();
-
         // Add field dependencies
         addFieldDependencies();
     }
@@ -328,65 +325,6 @@
     }
 
     /**
-     * Add auto-save functionality
-     */
-    function addAutoSave() {
-        let autoSaveTimer;
-        const autoSaveDelay = 3000; // 3 seconds
-
-        $('input, textarea, select').on('input change', function() {
-            clearTimeout(autoSaveTimer);
-
-            autoSaveTimer = setTimeout(function() {
-                autoSaveForm();
-            }, autoSaveDelay);
-        });
-    }
-
-    /**
-     * Auto-save form
-     */
-    function autoSaveForm() {
-        const $form = $('.theme-settings form');
-        const $submitButton = $form.find('.submit .button-primary');
-
-        // Show auto-saving indicator
-        $submitButton.addClass('auto-saving').text('Auto-saving...');
-
-        // Simulate auto-save (in real implementation, you'd use AJAX)
-        setTimeout(function() {
-            $submitButton.removeClass('auto-saving').text('Save Settings');
-
-            // Show success message
-            showAutoSaveSuccess();
-        }, 1000);
-    }
-
-    /**
-     * Show auto-save success message
-     */
-    function showAutoSaveSuccess() {
-        const $success = $(`
-            <div class="auto-save-success" style="
-                background: #00a32a;
-                color: #fff;
-                padding: 10px 15px;
-                border-radius: 5px;
-                margin-bottom: 20px;
-                text-align: center;
-                font-size: 14px;
-            ">✓ Settings auto-saved successfully!</div>
-        `);
-
-        $('.theme-settings h1').after($success);
-
-        // Auto-hide after 3 seconds
-        setTimeout(function() {
-            $success.fadeOut();
-        }, 3000);
-    }
-
-    /**
      * Add field dependencies
      */
     function addFieldDependencies() {
@@ -403,14 +341,52 @@
 
         // Show/hide fields based on preloader toggle
         $('#preloader_enabled').on('change', function() {
-            const isChecked = $(this).is(':checked');
-
-            if (isChecked) {
-                showPreloaderFields();
-            } else {
-                hidePreloaderFields();
-            }
+            syncPreloaderFieldsVisibility(false);
         });
+
+        $(document).on('change', '.preloader-display-radio', function() {
+            syncPreloaderPagesField(false);
+        });
+
+        syncPreloaderFieldsVisibility(true);
+    }
+
+    /**
+     * Sync preloader-related field visibility
+     *
+     * @param {boolean} instant Skip animation on first paint
+     */
+    function syncPreloaderFieldsVisibility(instant) {
+        const enabled = $('#preloader_enabled').is(':checked');
+
+        if (enabled) {
+            showPreloaderFields(instant);
+            syncPreloaderPagesField(instant);
+        } else {
+            hidePreloaderFields(instant);
+        }
+    }
+
+    /**
+     * Show/hide selected-pages multi-select based on display mode
+     *
+     * @param {boolean} instant Skip animation on first paint
+     */
+    function syncPreloaderPagesField(instant) {
+        const display = $('input[name="emptytheme_preloader_options[preloader_display]"]:checked').val();
+        const $row = $('.preloader-pages-field');
+
+        if (display === 'selected_pages' && $('#preloader_enabled').is(':checked')) {
+            if (instant) {
+                $row.show();
+            } else {
+                $row.slideDown();
+            }
+        } else if (instant) {
+            $row.hide();
+        } else {
+            $row.slideUp();
+        }
     }
 
     /**
@@ -431,16 +407,28 @@
 
     /**
      * Show preloader-related fields
+     *
+     * @param {boolean} instant Skip animation on first paint
      */
-    function showPreloaderFields() {
-        $('.preloader-field').slideDown();
+    function showPreloaderFields(instant) {
+        if (instant) {
+            $('.preloader-field').show();
+        } else {
+            $('.preloader-field').slideDown();
+        }
     }
 
     /**
      * Hide preloader-related fields
+     *
+     * @param {boolean} instant Skip animation on first paint
      */
-    function hidePreloaderFields() {
-        $('.preloader-field').slideUp();
+    function hidePreloaderFields(instant) {
+        if (instant) {
+            $('.preloader-field').hide();
+        } else {
+            $('.preloader-field').slideUp();
+        }
     }
 
     /**

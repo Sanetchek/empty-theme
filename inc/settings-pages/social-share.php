@@ -7,21 +7,21 @@ function emptytheme_social_settings_init() {
 
     add_settings_section(
         'emptytheme_social_share_section',
-        'Social Media Platforms',
+        __('Social Media Platforms', 'emptytheme'),
         null,
         'emptytheme-social-share'
     );
 
     $platforms = array(
-        'facebook' => 'Facebook',
-        'twitter' => 'Twitter',
-        'whatsapp' => 'WhatsApp',
-        'linkedin' => 'LinkedIn',
-        'pinterest' => 'Pinterest',
-        'reddit' => 'Reddit',
-        'telegram' => 'Telegram',
-        'email' => 'Email',
-        'tumblr' => 'Tumblr'
+        'facebook' => __('Facebook', 'emptytheme'),
+        'twitter' => __('Twitter', 'emptytheme'),
+        'whatsapp' => __('WhatsApp', 'emptytheme'),
+        'linkedin' => __('LinkedIn', 'emptytheme'),
+        'pinterest' => __('Pinterest', 'emptytheme'),
+        'reddit' => __('Reddit', 'emptytheme'),
+        'telegram' => __('Telegram', 'emptytheme'),
+        'email' => __('Email', 'emptytheme'),
+        'tumblr' => __('Tumblr', 'emptytheme'),
     );
 
     foreach ($platforms as $key => $label) {
@@ -31,7 +31,11 @@ function emptytheme_social_settings_init() {
             'emptytheme_social_share_checkbox_callback',
             'emptytheme-social-share',
             'emptytheme_social_share_section',
-            array('platform' => $key)
+            array(
+                'platform' => $key,
+                'label'    => $label,
+                'class'    => 'theme-settings-row--toggle',
+            )
         );
     }
 }
@@ -40,11 +44,27 @@ function emptytheme_social_settings_init() {
 function emptytheme_social_share_settings_page() {
     ?>
     <div class="wrap theme-settings">
+        <?php
+        emptytheme_render_settings_header(
+            __('Social Share Settings', 'emptytheme'),
+            __('Choose which social platforms appear in the share buttons.', 'emptytheme')
+        );
+
+        emptytheme_settings_field_hint(
+            __('Horizontal share icons for the current page (default: black, 16×16). Optional url, title, class, color, size.', 'emptytheme'),
+            array(
+                '[theme_social_share]',
+                '[theme_social_share color="#000" size="16"]',
+                '[theme_social_share class="my-class" color="#2271b1" size="24"]',
+            )
+        );
+        ?>
+
         <form method="post" action="options.php">
             <?php
             settings_fields('emptytheme_social_share_settings_group');
             do_settings_sections('emptytheme-social-share');
-            submit_button();
+            submit_button(__('Save Settings', 'emptytheme'));
             ?>
         </form>
     </div>
@@ -53,16 +73,64 @@ function emptytheme_social_share_settings_page() {
 
 // Checkbox callback for social share
 function emptytheme_social_share_checkbox_callback($args) {
-    $options = get_option('emptytheme_social_share_options');
-    $platform = $args['platform'];
-    $checked = isset($options[$platform]) ? $options[$platform] : 0;
+    $options  = get_option('emptytheme_social_share_options');
+    $platform = isset($args['platform']) ? (string) $args['platform'] : '';
+    $label    = isset($args['label']) ? (string) $args['label'] : $platform;
+    $checked  = isset($options[$platform]) ? $options[$platform] : 0;
     ?>
-    <input type="checkbox" name="emptytheme_social_share_options[<?php echo $platform; ?>]" value="1" <?php checked($checked, 1); ?>>
+    <div class="theme-settings-toggle-cell">
+        <label class="toggle-switch">
+            <input type="checkbox"
+                   name="emptytheme_social_share_options[<?php echo esc_attr($platform); ?>]"
+                   value="1"
+                   <?php checked($checked, 1); ?> />
+            <span class="toggle-slider" aria-hidden="true"></span>
+            <span class="screen-reader-text"><?php echo esc_html($label); ?></span>
+        </label>
+    </div>
     <?php
 }
 
-// Social share function
-function emptytheme_social_share($url, $title) {
+/**
+ * Sanitize social share icon color (hex only).
+ *
+ * @param string $color Raw color.
+ * @return string Hex color, default #000000.
+ */
+function emptytheme_sanitize_social_share_color($color) {
+    $color = is_string($color) ? trim($color) : '';
+    if ('#000' === $color || 'black' === strtolower($color)) {
+        return '#000000';
+    }
+    $sanitized = sanitize_hex_color($color);
+    return $sanitized ? $sanitized : '#000000';
+}
+
+/**
+ * Sanitize social share icon size in pixels.
+ *
+ * @param mixed $size Raw size.
+ * @return int Size between 8 and 96, default 16.
+ */
+function emptytheme_sanitize_social_share_size($size) {
+    $size = absint($size);
+    if ($size < 1) {
+        return 16;
+    }
+    return max(8, min(96, $size));
+}
+
+/**
+ * Build social share HTML for a URL/title.
+ *
+ * @param string $url         URL to share.
+ * @param string $title       Title to share.
+ * @param string $extra_class Optional extra class on the outer wrapper.
+ * @param string $color       Icon color (hex). Default black.
+ * @param mixed  $size        Icon size in px. Default 16.
+ * @return string
+ */
+function emptytheme_social_share($url, $title, $extra_class = '', $color = '#000', $size = 16) {
     $options = get_option('emptytheme_social_share_options');
 
     // Validate inputs
@@ -70,12 +138,31 @@ function emptytheme_social_share($url, $title) {
         return '';
     }
 
-    // URL encode the parameters
-    $encoded_url = urlencode($url);
-    $encoded_title = urlencode($title);
-    $encoded_text = urlencode($title . ' ' . $url);
+    $color = emptytheme_sanitize_social_share_color($color);
+    $size  = emptytheme_sanitize_social_share_size($size);
 
-    $output = '<div class="social_share"><div class="article-social">';
+    // URL encode the parameters
+    $encoded_url = rawurlencode($url);
+    $encoded_title = rawurlencode($title);
+    $encoded_text = rawurlencode($title . ' ' . $url);
+
+    $wrapper_classes = array('social_share');
+    if ('' !== $extra_class) {
+        foreach (preg_split('/\s+/', $extra_class) as $class_part) {
+            $class_part = sanitize_html_class($class_part);
+            if ('' !== $class_part) {
+                $wrapper_classes[] = $class_part;
+            }
+        }
+    }
+
+    $style = sprintf(
+        '--social-share-color:%1$s;--social-share-size:%2$dpx',
+        $color,
+        $size
+    );
+
+    $output = '<div class="' . esc_attr(implode(' ', $wrapper_classes)) . '" style="' . esc_attr($style) . '"><div class="article-social">';
 
     $platforms = array(
         'facebook' => array(
@@ -127,9 +214,11 @@ function emptytheme_social_share($url, $title) {
 
     foreach ($platforms as $key => $platform) {
         if (isset($options[$key]) && $options[$key]) {
-            $output .= "<a class=\"social_share_link social_share_{$key}\" href=\"{$platform['url']}\" aria-label=\"" . esc_attr($platform['title']) . "\" rel=\"nofollow noopener\" target=\"_blank\">";
-            $output .= "<span class=\"social_share_svg\"><svg aria-hidden=\"true\"><use xlink:href=\"" . social_sprite($platform['icon']) . "\"></use></svg></span>";
-            $output .= "</a>";
+            $href = esc_url($platform['url'], array('http', 'https', 'mailto'));
+            $sprite = function_exists('social_sprite') ? social_sprite($platform['icon']) : '';
+            $output .= '<a class="social_share_link social_share_' . esc_attr($key) . '" href="' . $href . '" aria-label="' . esc_attr($platform['title']) . '" rel="nofollow noopener" target="_blank">';
+            $output .= '<span class="social_share_svg"><svg aria-hidden="true" width="' . esc_attr((string) $size) . '" height="' . esc_attr((string) $size) . '" focusable="false"><use xlink:href="' . esc_url($sprite) . '"></use></svg></span>';
+            $output .= '</a>';
         }
     }
 
@@ -140,11 +229,14 @@ function emptytheme_social_share($url, $title) {
 /**
  * Get social share links for current post
  *
- * @param string $url Optional URL to share (defaults to current post URL)
- * @param string $title Optional title to share (defaults to current post title)
+ * @param string $url         Optional URL to share (defaults to current post URL)
+ * @param string $title       Optional title to share (defaults to current post title)
+ * @param string $extra_class Optional extra class on the outer wrapper
+ * @param string $color       Icon color (hex). Default black.
+ * @param mixed  $size        Icon size in px. Default 16.
  * @return string HTML output for social share links
  */
-function emptytheme_get_social_share($url = '', $title = '') {
+function emptytheme_get_social_share($url = '', $title = '', $extra_class = '', $color = '#000', $size = 16) {
     // If no URL provided, get current post URL
     if (empty($url)) {
         $url = get_permalink();
@@ -164,5 +256,5 @@ function emptytheme_get_social_share($url = '', $title = '') {
         $title = get_bloginfo('name');
     }
 
-    return emptytheme_social_share($url, $title);
+    return emptytheme_social_share($url, $title, $extra_class, $color, $size);
 }

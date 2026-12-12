@@ -4,7 +4,15 @@
 add_action('admin_init', 'emptytheme_general_settings_init');
 function emptytheme_general_settings_init() {
     // General Settings
-    register_setting('emptytheme_general_settings_group', 'emptytheme_general_options');
+    register_setting(
+        'emptytheme_general_settings_group',
+        'emptytheme_general_options',
+        array(
+            'type'              => 'array',
+            'sanitize_callback' => 'emptytheme_sanitize_general_options',
+            'default'           => array(),
+        )
+    );
 
     add_settings_section(
         'emptytheme_general_section',
@@ -84,15 +92,59 @@ function emptytheme_general_settings_init() {
         'emptytheme-general-settings',
         'emptytheme_general_section'
     );
+}
 
-    // Preloader toggle field
-    add_settings_field(
-        'preloader_enabled',
-        __('Custom Preloader', 'emptytheme'),
-        'emptytheme_preloader_field_callback',
-        'emptytheme-general-settings',
-        'emptytheme_general_section'
-    );
+/**
+ * Sanitize general theme options.
+ *
+ * @param mixed $input Raw options from the settings form.
+ * @return array
+ */
+function emptytheme_sanitize_general_options( $input ) {
+	$existing = get_option( 'emptytheme_general_options', array() );
+	if ( ! is_array( $existing ) ) {
+		$existing = array();
+	}
+	if ( ! is_array( $input ) ) {
+		$input = array();
+	}
+
+	$clean = $existing;
+
+	$clean['logo_id'] = isset( $input['logo_id'] ) ? absint( $input['logo_id'] ) : 0;
+
+	$clean['header_button_title'] = isset( $input['header_button_title'] )
+		? sanitize_text_field( $input['header_button_title'] )
+		: '';
+	$clean['header_button_url'] = isset( $input['header_button_url'] )
+		? esc_url_raw( $input['header_button_url'] )
+		: '';
+
+	$clean['phone'] = isset( $input['phone'] ) ? sanitize_text_field( $input['phone'] ) : '';
+	$clean['email'] = isset( $input['email'] ) ? sanitize_email( $input['email'] ) : '';
+
+	$allowed_html = array(
+		'a'      => array(
+			'href'   => array(),
+			'title'  => array(),
+			'target' => array(),
+			'rel'    => array(),
+		),
+		'br'     => array(),
+		'em'     => array(),
+		'strong' => array(),
+		'p'      => array(),
+		'span'   => array(
+			'class' => array(),
+		),
+	);
+	$clean['address']     = isset( $input['address'] ) ? wp_kses( $input['address'], $allowed_html ) : '';
+	$clean['footer_text'] = isset( $input['footer_text'] ) ? wp_kses( $input['footer_text'], $allowed_html ) : '';
+	$clean['copyright']   = isset( $input['copyright'] ) ? sanitize_text_field( $input['copyright'] ) : '';
+
+	$clean['maintenance_mode'] = ! empty( $input['maintenance_mode'] ) ? 1 : 0;
+
+	return $clean;
 }
 
 // Field callbacks
@@ -125,10 +177,12 @@ function emptytheme_logo_field_callback() {
                 </button>
             <?php endif; ?>
         </div>
-    <p class="description">
-        <?php _e('Upload your site logo. Recommended size: 200x60px.', 'emptytheme'); ?><br>
-        <strong><?php _e('Shortcode:', 'emptytheme'); ?></strong> <code>[theme_logo]</code> <?php _e('or', 'emptytheme'); ?> <code>[theme_logo size="thumbnail" class="custom-class"]</code>
-    </p>
+    <?php
+    emptytheme_settings_field_hint(
+        __('Upload your site logo. Recommended size: 200x60px.', 'emptytheme'),
+        array('[theme_logo]', '[theme_logo size="thumbnail" class="custom-class"]')
+    );
+    ?>
     </div>
     <?php
 }
@@ -138,9 +192,9 @@ function emptytheme_header_button_field_callback() {
     $button_url = function_exists('emptytheme_get_option_translated') ? emptytheme_get_option_translated('header_button_url', '#') : '#';
     ?>
     <div class="header-button-fields">
-        <div style="margin-bottom: 15px;">
-            <label for="header_button_title" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                <?php _e('Button Text', 'emptytheme'); ?>
+        <div class="header-button-fields__row">
+            <label for="header_button_title" class="header-button-fields__label">
+                <?php esc_html_e('Button Text', 'emptytheme'); ?>
             </label>
             <input type="text"
                    id="header_button_title"
@@ -149,9 +203,9 @@ function emptytheme_header_button_field_callback() {
                    class="regular-text"
                    placeholder="<?php esc_attr_e('Connect', 'emptytheme'); ?>" />
         </div>
-        <div>
-            <label for="header_button_url" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                <?php _e('Button URL', 'emptytheme'); ?>
+        <div class="header-button-fields__row">
+            <label for="header_button_url" class="header-button-fields__label">
+                <?php esc_html_e('Button URL', 'emptytheme'); ?>
             </label>
             <input type="url"
                    id="header_button_url"
@@ -161,9 +215,7 @@ function emptytheme_header_button_field_callback() {
                    placeholder="<?php esc_attr_e('https://example.com', 'emptytheme'); ?>" />
         </div>
     </div>
-    <p class="description">
-        <?php _e('Configure the header button that appears in the main navigation.', 'emptytheme'); ?>
-    </p>
+    <?php emptytheme_settings_field_hint(__('Configure the header button that appears in the main navigation.', 'emptytheme')); ?>
     <?php
 }
 
@@ -176,10 +228,12 @@ function emptytheme_phone_field_callback() {
            value="<?php echo esc_attr($phone); ?>"
            class="regular-text"
            placeholder="<?php esc_attr_e('+1 (555) 123-4567', 'emptytheme'); ?>" />
-    <p class="description">
-        <?php _e('Enter your phone number. It will be displayed as a clickable link.', 'emptytheme'); ?><br>
-        <strong><?php _e('Shortcode:', 'emptytheme'); ?></strong> <code>[theme_phone]</code> <?php _e('or', 'emptytheme'); ?> <code>[theme_phone class="custom-class" text="Custom Text"]</code>
-    </p>
+    <?php
+    emptytheme_settings_field_hint(
+        __('Enter your phone number. It will be displayed as a clickable link.', 'emptytheme'),
+        array('[theme_phone]', '[theme_phone class="custom-class" text="Custom Text"]')
+    );
+    ?>
     <?php
 }
 
@@ -192,10 +246,12 @@ function emptytheme_email_field_callback() {
            value="<?php echo esc_attr($email); ?>"
            class="regular-text"
            placeholder="<?php esc_attr_e('info@example.com', 'emptytheme'); ?>" />
-    <p class="description">
-        <?php _e('Enter your email address. It will be displayed as a clickable mailto link.', 'emptytheme'); ?><br>
-        <strong><?php _e('Shortcode:', 'emptytheme'); ?></strong> <code>[theme_email]</code> <?php _e('or', 'emptytheme'); ?> <code>[theme_email class="custom-class" text="Custom Text"]</code>
-    </p>
+    <?php
+    emptytheme_settings_field_hint(
+        __('Enter your email address. It will be displayed as a clickable mailto link.', 'emptytheme'),
+        array('[theme_email]', '[theme_email class="custom-class" text="Custom Text"]')
+    );
+    ?>
     <?php
 }
 
@@ -207,10 +263,12 @@ function emptytheme_address_field_callback() {
               rows="3"
               class="large-text"
               placeholder="<?php esc_attr_e('Enter your business address', 'emptytheme'); ?>"><?php echo esc_textarea($address); ?></textarea>
-    <p class="description">
-        <?php _e('Enter your business address. Basic HTML is allowed.', 'emptytheme'); ?><br>
-        <strong><?php _e('Shortcode:', 'emptytheme'); ?></strong> <code>[theme_address]</code> <?php _e('or', 'emptytheme'); ?> <code>[theme_address class="custom-class"]</code>
-    </p>
+    <?php
+    emptytheme_settings_field_hint(
+        __('Enter your business address. Basic HTML is allowed.', 'emptytheme'),
+        array('[theme_address]', '[theme_address class="custom-class"]')
+    );
+    ?>
     <?php
 }
 
@@ -222,10 +280,12 @@ function emptytheme_footer_text_field_callback() {
               rows="4"
               class="large-text"
               placeholder="<?php esc_attr_e('Enter your footer text content here...', 'emptytheme'); ?>"><?php echo esc_textarea($footer_text); ?></textarea>
-    <p class="description">
-        <?php _e('Enter your footer text content. Basic HTML is allowed.', 'emptytheme'); ?><br>
-        <strong><?php _e('Shortcode:', 'emptytheme'); ?></strong> <code>[theme_footer_text]</code> <?php _e('or', 'emptytheme'); ?> <code>[theme_footer_text class="custom-class"]</code>
-    </p>
+    <?php
+    emptytheme_settings_field_hint(
+        __('Enter your footer text content. Basic HTML is allowed.', 'emptytheme'),
+        array('[theme_footer_text]', '[theme_footer_text class="custom-class"]')
+    );
+    ?>
     <?php
 }
 
@@ -238,10 +298,12 @@ function emptytheme_copyright_field_callback() {
            value="<?php echo esc_attr($copyright); ?>"
            class="regular-text"
            placeholder="<?php esc_attr_e('© 2024 Your Company Name. All rights reserved.', 'emptytheme'); ?>" />
-    <p class="description">
-        <?php _e('Enter your copyright notice.', 'emptytheme'); ?><br>
-        <strong><?php _e('Shortcode:', 'emptytheme'); ?></strong> <code>[theme_copyright]</code> <?php _e('or', 'emptytheme'); ?> <code>[theme_copyright class="custom-class"]</code>
-    </p>
+    <?php
+    emptytheme_settings_field_hint(
+        __('Enter your copyright notice.', 'emptytheme'),
+        array('[theme_copyright]', '[theme_copyright class="custom-class"]')
+    );
+    ?>
     <?php
 }
 
@@ -260,30 +322,11 @@ function emptytheme_maintenance_mode_field_callback() {
     <span class="toggle-label">
         <?php _e('Enable maintenance mode (Site under construction)', 'emptytheme'); ?>
     </span>
-    <p class="description">
-        <?php _e('When enabled, visitors will see a "Site under construction" page. Logged-in users and administrators can still access the site normally.', 'emptytheme'); ?>
-    </p>
     <?php
-}
-
-function emptytheme_preloader_field_callback() {
-    $options = get_option('emptytheme_general_options');
-    $preloader_enabled = isset($options['preloader_enabled']) ? $options['preloader_enabled'] : false;
+    emptytheme_settings_field_hint(
+        __('When enabled, visitors will see a "Site under construction" page. Logged-in users and administrators can still access the site normally.', 'emptytheme')
+    );
     ?>
-    <label class="toggle-switch">
-        <input type="checkbox"
-               id="preloader_enabled"
-               name="emptytheme_general_options[preloader_enabled]"
-               value="1"
-               <?php checked($preloader_enabled, 1); ?> />
-        <span class="toggle-slider"></span>
-    </label>
-    <span class="toggle-label">
-        <?php _e('Enable custom preloader', 'emptytheme'); ?>
-    </span>
-    <p class="description">
-        <?php _e('When enabled, a loading animation will be displayed while the page loads. You can also use the [theme_preloader] shortcode to display it manually.', 'emptytheme'); ?>
-    </p>
     <?php
 }
 
@@ -291,10 +334,12 @@ function emptytheme_preloader_field_callback() {
 function emptytheme_general_settings_page() {
     ?>
     <div class="wrap theme-settings">
-        <h1><?php _e('Theme General Settings', 'emptytheme'); ?></h1>
-        <p><?php _e('Configure your theme\'s general settings, logo, contact information, and more.', 'emptytheme'); ?></p>
-
         <?php
+        emptytheme_render_settings_header(
+            __('Theme General Settings', 'emptytheme'),
+            __('Configure your theme\'s general settings, logo, contact information, and more.', 'emptytheme')
+        );
+
         $current_lang = apply_filters('wpml_current_language', null);
         $default_lang = apply_filters('wpml_default_language', null);
         $is_non_default_lang = ($current_lang && $default_lang && $current_lang !== $default_lang);

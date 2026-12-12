@@ -1,0 +1,149 @@
+@use 'mixins' as mixins;
+
+/* Maintenance mode page */
+
+body.maintenance {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-plus, sans-serif);
+  color: var(--color-white);
+  background-color: var(--color-dark);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(216, 177, 80, 0.18), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 85% 90%, rgba(216, 177, 80, 0.1), transparent 50%),
+    linear-gradient(160deg, #1f1f1f 0%, #2a2a2a 45%, #1a1a1a 100%);
+  overflow-x: hidden;
+}
+
+.maintenance-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  animation: maintenance-fade-in 0.7s ease-out both;
+
+  @include mixins.media-breakpoint-up(768) {
+    padding: 3.5rem 2rem;
+  }
+}
+
+.maintenance-logo {
+  display: inline-flex;
+  margin-bottom: 2rem;
+  animation: maintenance-fade-in 0.7s ease-out 0.1s both;
+
+  .header-logo {
+    display: inline-flex;
+    pointer-events: none;
+  }
+
+  .header-logo-image {
+    width: auto;
+    height: 2rem;
+    max-width: 10rem;
+    filter: brightness(0) invert(1);
+  }
+}
+
+.maintenance-accent {
+  display: block;
+  width: 3rem;
+  height: 0.2rem;
+  margin: 0 auto 1.5rem;
+  border-radius: 999px;
+  background: var(--color-yellow);
+  animation: maintenance-accent-pulse 2.4s ease-in-out infinite;
+}
+
+.maintenance-title {
+  margin: 0 0 1rem;
+  font-family: var(--font-urbanist, sans-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--color-white);
+  animation: maintenance-fade-in 0.7s ease-out 0.15s both;
+
+  @include mixins.media-breakpoint-up(768) {
+    font-size: 2.75rem;
+  }
+}
+
+.maintenance-message {
+  margin: 0 0 2rem;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+  animation: maintenance-fade-in 0.7s ease-out 0.25s both;
+}
+
+.maintenance-contact {
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.65);
+  animation: maintenance-fade-in 0.7s ease-out 0.35s both;
+
+  a {
+    color: var(--color-yellow);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s ease, color 0.2s ease;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--color-white);
+      border-bottom-color: var(--color-yellow);
+      outline: none;
+    }
+  }
+
+  .maintenance-contact-sep {
+    margin: 0 0.5rem;
+    opacity: 0.45;
+  }
+}
+
+@keyframes maintenance-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes maintenance-accent-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scaleX(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scaleX(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maintenance-inner,
+  .maintenance-logo,
+  .maintenance-title,
+  .maintenance-message,
+  .maintenance-contact,
+  .maintenance-accent {
+    animation: none;
+  }
+}

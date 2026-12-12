@@ -142,8 +142,12 @@ function emptytheme_footer_scripts_field_callback() {
 function emptytheme_scripts_settings_page() {
     ?>
     <div class="wrap theme-settings">
-        <h1><?php _e('Scripts & Snippets', 'emptytheme'); ?></h1>
-        <p><?php _e('Add custom scripts and code snippets to different parts of your website. Be careful when adding scripts - incorrect code can break your site.', 'emptytheme'); ?></p>
+        <?php
+        emptytheme_render_settings_header(
+            __('Scripts & Snippets', 'emptytheme'),
+            __('Add custom scripts and code snippets to different parts of your website. Be careful when adding scripts - incorrect code can break your site.', 'emptytheme')
+        );
+        ?>
 
         <form method="post" action="options.php">
             <?php

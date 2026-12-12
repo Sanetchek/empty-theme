@@ -1,17 +1,14 @@
-<form action="<?php echo esc_url( home_url( '/' ) ); ?>" method="get" class="search-form" role="search">
-  <label for="search" class="screen-reader-text"><?php esc_html_e('Search by keyword', 'emptytheme'); ?></label>
-  <div class="search-form__container">
-    <input
-      type="text"
-      name="s"
-      id="search"
-      class="search-field"
-      value="<?php the_search_query(); ?>"
-      placeholder="<?php esc_attr_e('Search by keyword...', 'emptytheme'); ?>"
-      autocomplete="off"
-    />
-    <button type="submit" class="search-submit">
-      <span class="search-submit__text"><?php esc_html_e('Search', 'emptytheme'); ?></span>
-    </button>
-  </div>
+<?php
+/**
+ * The search form template
+ *
+ * @package emptytheme
+ */
+?>
+<form role="search" method="get" class="search-form" action="<?php echo esc_url( home_url( '/' ) ); ?>">
+	<label>
+		<span class="screen-reader-text"><?php echo esc_html_x( 'Search for:', 'label', 'emptytheme' ); ?></span>
+		<input type="search" class="search-field" placeholder="<?php echo esc_attr_x( 'Search &hellip;', 'placeholder', 'emptytheme' ); ?>" value="<?php echo esc_attr( get_search_query() ); ?>" name="s" />
+	</label>
+	<input type="submit" class="search-submit" value="<?php echo esc_attr_x( 'Search', 'submit button', 'emptytheme' ); ?>" />
 </form>

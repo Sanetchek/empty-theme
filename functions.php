@@ -29,17 +29,29 @@ function emptytheme_check_required_plugins() {
 	}
 
 	if ( ! empty( $missing_plugins ) ) {
-		// Only add admin notice once to prevent duplicates
+		$skip_admin_notice = function_exists( 'emptytheme_is_plugin_auto_install_running' )
+			&& emptytheme_is_plugin_auto_install_running();
+
+		// Only add admin notice once to prevent duplicates.
+		// Skip while auto-install runs on theme activation (plugins may not be loaded yet).
 		static $notice_added = false;
-		if ( ! $notice_added ) {
-			add_action( 'admin_notices', function() use ($missing_plugins) {
-				emptytheme_required_plugins_notice( $missing_plugins );
-			});
+		if ( ! $notice_added && ! $skip_admin_notice ) {
+			add_action(
+				'admin_notices',
+				static function () use ( $missing_plugins ) {
+					emptytheme_required_plugins_notice( $missing_plugins );
+				}
+			);
 			$notice_added = true;
 		}
-		add_action( 'wp_footer', 'emptytheme_required_plugin_frontend_notice' );
+
+		if ( ! $skip_admin_notice ) {
+			add_action( 'wp_footer', 'emptytheme_required_plugin_frontend_notice' );
+		}
+
 		return false;
 	}
+
 	return true;
 }
 
@@ -51,8 +63,9 @@ function emptytheme_required_plugins_notice( $missing_plugins ) {
 
 	echo '<div class="notice notice-error is-dismissible">';
 	/* translators: %s: List of plugin names */
-	echo '<p><strong>' . sprintf( esc_html__( 'The emptytheme theme requires the following plugins to work correctly: %s', 'emptytheme' ), $plugin_names ) . '</strong></p>';
-	echo '<p>' . esc_html__( 'These plugins will be installed automatically when you activate the theme.', 'emptytheme' ) . '</p>';
+	echo '<p><strong>' . esc_html( sprintf( __( 'The emptytheme theme requires the following plugins to work correctly: %s', 'emptytheme' ), $plugin_names ) ) . '</strong></p>';
+	echo '<p>' . esc_html__( 'Please install and activate them from the Plugins screen.', 'emptytheme' ) . '</p>';
+	echo '<p><a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">' . esc_html__( 'Plugin management', 'emptytheme' ) . '</a></p>';
 	echo '</div>';
 }
 
@@ -64,21 +77,13 @@ function emptytheme_required_plugin_frontend_notice() {
 		echo '<div style="position: fixed; top: 32px; right: 20px; background: #dc3232; color: white; padding: 15px; border-radius: 4px; z-index: 999999; max-width: 300px;">';
 		echo '<strong>' . esc_html__( 'Theme Error:', 'emptytheme' ) . '</strong><br>';
 		echo esc_html__( 'The emptytheme theme requires the LiteImage plugin to work correctly!', 'emptytheme' );
-		echo '<br><a href="' . admin_url( 'plugins.php' ) . '" style="color: white; text-decoration: underline;">' . esc_html__( 'Plugin management', 'emptytheme' ) . '</a>';
+		echo '<br><a href="' . esc_url( admin_url( 'plugins.php' ) ) . '" style="color: white; text-decoration: underline;">' . esc_html__( 'Plugin management', 'emptytheme' ) . '</a>';
 		echo '</div>';
 	}
 }
 
-/**
- * Theme activation hook - check required plugins
- */
-function emptytheme_theme_activation_check() {
-	emptytheme_check_required_plugins();
-}
-add_action( 'after_switch_theme', 'emptytheme_theme_activation_check' );
-
-// Check required plugin on init
-add_action( 'init', 'emptytheme_check_required_plugins' );
+// After check_theme_switched (init 99) so auto-install can set its skip flag first.
+add_action( 'init', 'emptytheme_check_required_plugins', 100 );
 
 /**
  * Prevent theme from working without required plugin (optional strict mode)
@@ -97,7 +102,7 @@ function emptytheme_strict_mode_check() {
 		});
 	}
 }
-add_action('init', 'emptytheme_strict_mode_check');
+add_action( 'init', 'emptytheme_strict_mode_check', 100 );
 
 /**
  * Sets up theme defaults and registers support for various WordPress features.
@@ -239,6 +244,12 @@ add_action( 'widgets_init', 'emptytheme_widgets_init' );
  * Enqueue scripts and styles.
  */
 function emptytheme_scripts() {
+	if ( defined( 'EMPTYTHEME_MAINTENANCE' ) && EMPTYTHEME_MAINTENANCE ) {
+		wp_enqueue_style( 'emptytheme-maintenance', get_template_directory_uri() . '/assets/css/maintenance.min.css', array(), _S_VERSION );
+		wp_style_add_data( 'emptytheme-maintenance', 'rtl', 'replace' );
+		return;
+	}
+
 	// main styles
 	wp_enqueue_style( 'emptytheme-main', get_template_directory_uri() . '/assets/css/main.min.css', array(), _S_VERSION );
 	wp_style_add_data( 'emptytheme-main', 'rtl', 'replace' );
@@ -336,24 +347,14 @@ require get_template_directory() . '/inc/__theme-options.php';
 require get_template_directory() . '/inc/__shortcodes.php';
 
 /**
- * Custom Post Types.
+ * Theme Settings submenu order.
  */
 require get_template_directory() . '/inc/__post-types.php';
-
-/**
- * Meta Boxes.
- */
-require get_template_directory() . '/inc/__meta-boxes.php';
 
 /**
  * Views Management.
  */
 require get_template_directory() . '/inc/__views-management.php';
-
-/**
- * Custom Columns for Post Types.
- */
-require get_template_directory() . '/inc/__custom-columns.php';
 
 /**
  * Accessibility Functions.

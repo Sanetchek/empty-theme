@@ -217,9 +217,6 @@
         // Add field validation
         addFieldValidation();
 
-        // Add auto-save functionality
-        addAutoSave();
-
         // Add field dependencies
         addFieldDependencies();
 
@@ -348,65 +345,6 @@
     }
 
     /**
-     * Add auto-save functionality
-     */
-    function addAutoSave() {
-        let autoSaveTimer;
-        const autoSaveDelay = 3000; // 3 seconds
-
-        $('input, textarea, select').on('input change', function() {
-            clearTimeout(autoSaveTimer);
-
-            autoSaveTimer = setTimeout(function() {
-                autoSaveForm();
-            }, autoSaveDelay);
-        });
-    }
-
-    /**
-     * Auto-save form
-     */
-    function autoSaveForm() {
-        const $form = $('.theme-settings form');
-        const $submitButton = $form.find('.submit .button-primary');
-
-        // Show auto-saving indicator
-        $submitButton.addClass('auto-saving').text('Auto-saving...');
-
-        // Simulate auto-save (in real implementation, you'd use AJAX)
-        setTimeout(function() {
-            $submitButton.removeClass('auto-saving').text('Save Settings');
-
-            // Show success message
-            showAutoSaveSuccess();
-        }, 1000);
-    }
-
-    /**
-     * Show auto-save success message
-     */
-    function showAutoSaveSuccess() {
-        const $success = $(`
-            <div class="auto-save-success" style="
-                background: #00a32a;
-                color: #fff;
-                padding: 10px 15px;
-                border-radius: 5px;
-                margin-bottom: 20px;
-                text-align: center;
-                font-size: 14px;
-            ">✓ Settings auto-saved successfully!</div>
-        `);
-
-        $('.theme-settings h1').after($success);
-
-        // Auto-hide after 3 seconds
-        setTimeout(function() {
-            $success.fadeOut();
-        }, 3000);
-    }
-
-    /**
      * Add field dependencies
      */
     function addFieldDependencies() {
@@ -423,14 +361,53 @@
 
         // Show/hide fields based on preloader toggle
         $('#preloader_enabled').on('change', function() {
-            const isChecked = $(this).is(':checked');
-
-            if (isChecked) {
-                showPreloaderFields();
-            } else {
-                hidePreloaderFields();
-            }
+            syncPreloaderFieldsVisibility(false);
         });
+
+        $(document).on('change', '.preloader-display-radio', function() {
+            syncPreloaderPagesField(false);
+        });
+
+        // Initial state
+        syncPreloaderFieldsVisibility(true);
+    }
+
+    /**
+     * Sync preloader-related field visibility
+     *
+     * @param {boolean} instant Skip animation on first paint
+     */
+    function syncPreloaderFieldsVisibility(instant) {
+        const enabled = $('#preloader_enabled').is(':checked');
+
+        if (enabled) {
+            showPreloaderFields(instant);
+            syncPreloaderPagesField(instant);
+        } else {
+            hidePreloaderFields(instant);
+        }
+    }
+
+    /**
+     * Show/hide selected-pages multi-select based on display mode
+     *
+     * @param {boolean} instant Skip animation on first paint
+     */
+    function syncPreloaderPagesField(instant) {
+        const display = $('input[name="emptytheme_preloader_options[preloader_display]"]:checked').val();
+        const $row = $('.preloader-pages-field');
+
+        if (display === 'selected_pages' && $('#preloader_enabled').is(':checked')) {
+            if (instant) {
+                $row.show();
+            } else {
+                $row.slideDown();
+            }
+        } else if (instant) {
+            $row.hide();
+        } else {
+            $row.slideUp();
+        }
     }
 
     /**
@@ -451,16 +428,28 @@
 
     /**
      * Show preloader-related fields
+     *
+     * @param {boolean} instant Skip animation on first paint
      */
-    function showPreloaderFields() {
-        $('.preloader-field').slideDown();
+    function showPreloaderFields(instant) {
+        if (instant) {
+            $('.preloader-field').show();
+        } else {
+            $('.preloader-field').slideDown();
+        }
     }
 
     /**
      * Hide preloader-related fields
+     *
+     * @param {boolean} instant Skip animation on first paint
      */
-    function hidePreloaderFields() {
-        $('.preloader-field').slideUp();
+    function hidePreloaderFields(instant) {
+        if (instant) {
+            $('.preloader-field').hide();
+        } else {
+            $('.preloader-field').slideUp();
+        }
     }
 
     /**
@@ -505,10 +494,11 @@
     }
 
     /**
-     * Initialize media library for logo upload
+     * Initialize media library for logo / preloader image upload
      */
     function initMediaLibrary() {
         let mediaUploader;
+        let preloaderMediaUploader;
 
         // Upload logo button
         $('#upload_logo_button').on('click', function(e) {
@@ -570,6 +560,49 @@
 
             // Hide remove button
             $('#remove_logo_button').remove();
+        });
+
+        $('#upload_preloader_image_button').on('click', function(e) {
+            e.preventDefault();
+
+            if (preloaderMediaUploader) {
+                preloaderMediaUploader.open();
+                return;
+            }
+
+            preloaderMediaUploader = wp.media({
+                title: emptytheme_admin.strings.upload_image_title,
+                button: {
+                    text: emptytheme_admin.strings.upload_image_button
+                },
+                multiple: false,
+                library: {
+                    type: 'image'
+                }
+            });
+
+            preloaderMediaUploader.on('select', function() {
+                const attachment = preloaderMediaUploader.state().get('selection').first().toJSON();
+
+                $('#preloader_image_id').val(attachment.id);
+                $('#preloader_image_preview').html(`<img src="${attachment.url}" alt="${attachment.alt}" style="max-width: 200px; height: auto;" />`);
+                $('#upload_preloader_image_button').text(emptytheme_admin.strings.change_image);
+
+                if (!$('#remove_preloader_image_button').length) {
+                    $('#upload_preloader_image_button').after(`<button type="button" class="button button-link-delete" id="remove_preloader_image_button">${emptytheme_admin.strings.remove_image}</button>`);
+                }
+            });
+
+            preloaderMediaUploader.open();
+        });
+
+        $(document).on('click', '#remove_preloader_image_button', function(e) {
+            e.preventDefault();
+
+            $('#preloader_image_id').val('');
+            $('#preloader_image_preview').html(`<img src="${emptytheme_admin.template_url}/assets/images/logo.svg" alt="Uses site logo by default" style="max-width: 200px; height: auto;" />`);
+            $('#upload_preloader_image_button').text(emptytheme_admin.strings.upload_image);
+            $('#remove_preloader_image_button').remove();
         });
     }
 

@@ -1,29 +1,37 @@
 <?php
 /**
- * The main template file
- *
- * This is the most generic template file in a WordPress theme
- * and one of the two required files for a theme (the other being style.css).
- * It is used to display a page when nothing more specific matches a query.
- * E.g., it puts together the home page when no home.php file exists.
+ * The front page template
  *
  * @link https://developer.wordpress.org/themes/basics/template-hierarchy/
  *
  * @package emptytheme
  */
 
-get_header(); ?>
+get_header();
+?>
 
-<section id="front-page-content" class="front-page-content">
+<div class="container">
+	<?php
+	if ( have_posts() ) {
+		while ( have_posts() ) {
+			the_post();
 
-    <?php get_template_part('template-parts/hero'); ?>
+			if ( is_home() ) {
+				get_template_part( 'template-parts/posts/more', get_post_type() );
+			} else {
+				get_template_part( 'template-parts/content', 'page' );
+			}
+		}
 
-    <?php get_template_part('template-parts/how'); ?>
+		if ( is_home() ) {
+			the_posts_navigation();
+		}
+	} else {
+		get_template_part( 'template-parts/content', 'none' );
+	}
+	?>
+</div>
 
-    <?php get_template_part('template-parts/testimonials'); ?>
-
-    <?php get_template_part('template-parts/faq'); ?>
-
-</section>
-
-<?php get_footer(); ?>
+<?php
+get_sidebar();
+get_footer();

@@ -17,7 +17,7 @@ function show_logo()
 			]) : get_image($custom_logo_id, [0, 29], ['alt' => get_bloginfo('name'), 'fetchpriority' => 'high', 'loading' => 'eager', 'class' => 'header-logo-image']);
 		} else {
 			$logo = assets('images/logo.svg');
-			echo '<img rel="preload" width="122" height="29" loading="eager" fetchpriority="high" as="image" src="' . esc_url($logo) . '" alt="' . get_bloginfo('name') . '" class="header-logo-image">';
+			echo '<img rel="preload" width="122" height="29" loading="eager" fetchpriority="high" as="image" src="' . esc_url( $logo ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '" class="header-logo-image">';
 		}
 		?>
 	</a>

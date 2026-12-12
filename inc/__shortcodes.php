@@ -155,37 +155,135 @@ function emptytheme_footer_text_shortcode($atts) {
     );
 }
 
+// Social share shortcode
+add_shortcode( 'theme_social_share', 'emptytheme_social_share_shortcode' );
+function emptytheme_social_share_shortcode( $atts ) {
+	$atts = shortcode_atts(
+		array(
+			'url'   => '',
+			'title' => '',
+			'class' => '',
+			'color' => '#000',
+			'size'  => '16',
+		),
+		$atts,
+		'theme_social_share'
+	);
+
+	if ( ! function_exists( 'emptytheme_get_social_share' ) ) {
+		return '';
+	}
+
+	return emptytheme_get_social_share(
+		$atts['url'],
+		$atts['title'],
+		$atts['class'],
+		$atts['color'],
+		$atts['size']
+	);
+}
+
 // Preloader shortcode
-add_shortcode('theme_preloader', 'emptytheme_preloader_shortcode');
-function emptytheme_preloader_shortcode($atts) {
-    $atts = shortcode_atts(array(
-        'class' => '',
-        'text' => '',
-        'show_progress' => 'true',
-        'show_text' => 'false'
-    ), $atts, 'theme_preloader');
+add_shortcode( 'theme_preloader', 'emptytheme_preloader_shortcode' );
+function emptytheme_preloader_shortcode( $atts ) {
+	$atts = shortcode_atts(
+		array(
+			'class'     => '',
+			'frequency' => '',
+		),
+		$atts,
+		'theme_preloader'
+	);
 
-    $class = !empty($atts['class']) ? ' class="' . esc_attr($atts['class']) . '"' : '';
-    $text = esc_html($atts['text']);
-    $show_progress = $atts['show_progress'] === 'true';
-    $show_text = $atts['show_text'] === 'true';
+	$frequency = $atts['frequency'];
+	if ( '' === $frequency && function_exists( 'emptytheme_get_preloader_option' ) ) {
+		$frequency = emptytheme_get_preloader_option( 'preloader_frequency', 'always' );
+	}
 
-    $html = '<div id="preloader"' . $class . '>';
-    $html .= '<div class="preloader-content">';
-    $html .= '<div class="preloader-spinner"></div>';
+	$allowed_frequencies = array( 'always', 'once_per_session', 'once_per_day', 'once_per_week', 'once_ever' );
+	if ( ! in_array( $frequency, $allowed_frequencies, true ) ) {
+		$frequency = 'always';
+	}
 
-    if ($show_text && !empty($text)) {
-        $html .= '<div class="preloader-text">' . $text . '</div>';
-    }
+	$classes = array( 'site-preloader' );
+	if ( ! empty( $atts['class'] ) ) {
+		$classes[] = sanitize_html_class( $atts['class'] );
+	}
 
-    if ($show_progress) {
-        $html .= '<div class="preloader-progress">';
-        $html .= '<div class="preloader-progress-bar"></div>';
-        $html .= '</div>';
-    }
+	$text_before = function_exists( 'emptytheme_get_preloader_option' )
+		? (string) emptytheme_get_preloader_option( 'preloader_text_before', '' )
+		: '';
+	$text_after  = function_exists( 'emptytheme_get_preloader_option' )
+		? (string) emptytheme_get_preloader_option( 'preloader_text_after', '' )
+		: '';
 
-    $html .= '</div>';
-    $html .= '</div>';
+	if ( '' === trim( $text_before ) ) {
+		$text_before = function_exists( 'emptytheme_preloader_default_text_before' )
+			? emptytheme_preloader_default_text_before()
+			: 'Welcome to';
+	}
+	if ( '' === trim( wp_strip_all_tags( $text_after ) ) ) {
+		$text_after = function_exists( 'emptytheme_preloader_default_text_after' )
+			? emptytheme_preloader_default_text_after()
+			: __( 'Thoughtfully crafted', 'emptytheme' );
+	}
 
-    return $html;
+	$image_id = function_exists( 'emptytheme_get_preloader_option' )
+		? absint( emptytheme_get_preloader_option( 'preloader_image_id', 0 ) )
+		: 0;
+	if ( ! $image_id && function_exists( 'emptytheme_get_option' ) ) {
+		$image_id = absint( emptytheme_get_option( 'logo_id' ) );
+	}
+
+	$logo_alt  = get_bloginfo( 'name' );
+	$logo_html = '';
+
+	if ( $image_id ) {
+		if ( function_exists( 'emptytheme_get_attachment_id_translated' ) ) {
+			$image_id = emptytheme_get_attachment_id_translated( $image_id );
+		}
+
+		if ( function_exists( 'liteimage' ) ) {
+			$logo_html = liteimage(
+				$image_id,
+				array(
+					'thumb' => array( 0, 80 ),
+					'args'  => array(
+						'class'    => 'preloader-logo',
+						'alt'      => $logo_alt,
+						'loading'  => 'eager',
+						'decoding' => 'async',
+					),
+				)
+			);
+		} else {
+			$logo_html = wp_get_attachment_image(
+				(int) $image_id,
+				'medium',
+				false,
+				array(
+					'class'    => 'preloader-logo',
+					'alt'      => $logo_alt,
+					'loading'  => 'eager',
+					'decoding' => 'async',
+				)
+			);
+		}
+	}
+
+	if ( empty( $logo_html ) ) {
+		$logo_src  = function_exists( 'assets' ) ? assets( 'images/logo.svg' ) : get_template_directory_uri() . '/assets/images/logo.svg';
+		$logo_html = '<img class="preloader-logo" src="' . esc_url( $logo_src ) . '" alt="' . esc_attr( $logo_alt ) . '" width="200" height="60" loading="eager" decoding="async" />';
+	}
+
+	$content  = '<p class="preloader-text preloader-text--before">' . esc_html( $text_before ) . '</p>';
+	$content .= $logo_html;
+	$content .= '<div class="preloader-text preloader-text--after">' . wp_kses_post( $text_after ) . '</div>';
+
+	$html  = '<div id="preloader" class="' . esc_attr( implode( ' ', $classes ) ) . '" data-frequency="' . esc_attr( $frequency ) . '" role="status" aria-live="polite" aria-busy="true">';
+	$html .= '<div class="preloader-progress"><div class="preloader-progress-bar"></div></div>';
+	$html .= '<div class="preloader-content">' . $content . '</div>';
+	$html .= '</div>';
+
+	return $html;
 }

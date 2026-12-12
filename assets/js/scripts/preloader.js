@@ -4,111 +4,176 @@
  * @package emptytheme
  */
 
-document.addEventListener('DOMContentLoaded', function() {
-    initPreloader();
-});
+(function () {
+	'use strict';
 
-/**
- * Initialize preloader functionality
- */
-function initPreloader() {
-    const preloader = document.getElementById('preloader');
+	var STORAGE_KEY = 'emptytheme_preloader_seen';
+	var DAY_MS = 24 * 60 * 60 * 1000;
+	var WEEK_MS = 7 * DAY_MS;
+	var hideScheduled = false;
 
-    if (!preloader) {
-        return;
-    }
+	function getPreloader() {
+		return document.getElementById('preloader');
+	}
 
-    // Show preloader immediately
-    showPreloader();
+	function readSeen() {
+		try {
+			var raw = window.localStorage.getItem(STORAGE_KEY);
+			return raw ? JSON.parse(raw) : {};
+		} catch (e) {
+			return {};
+		}
+	}
 
-    // Hide preloader when page is fully loaded
-    window.addEventListener('load', function() {
-        hidePreloader();
-    });
+	function writeSeen(data) {
+		try {
+			window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+		} catch (e) {
+			// Ignore quota / private mode errors.
+		}
+	}
 
-    // Fallback: hide preloader after 5 seconds
-    setTimeout(function() {
-        hidePreloader();
-    }, 5000);
+	function sessionSeen() {
+		try {
+			return window.sessionStorage.getItem(STORAGE_KEY) === '1';
+		} catch (e) {
+			return false;
+		}
+	}
 
-    // Additional fallback for slow connections
-    setTimeout(function() {
-        hidePreloader();
-    }, 10000);
-}
+	function markSessionSeen() {
+		try {
+			window.sessionStorage.setItem(STORAGE_KEY, '1');
+		} catch (e) {
+			// Ignore.
+		}
+	}
 
-/**
- * Show preloader
- */
-function showPreloader() {
-    const preloader = document.getElementById('preloader');
+	function shouldSkip(frequency) {
+		if (!frequency || frequency === 'always') {
+			return false;
+		}
 
-    if (!preloader) {
-        return;
-    }
+		if (frequency === 'once_per_session') {
+			return sessionSeen();
+		}
 
-    preloader.classList.remove('hidden', 'removed');
-    preloader.style.display = 'flex';
+		var seen = readSeen();
+		var now = Date.now();
 
-    // Add live region for screen readers
-    let liveRegion = preloader.querySelector('.preloader-live-region');
-    if (!liveRegion) {
-        liveRegion = document.createElement('div');
-        liveRegion.className = 'preloader-live-region sr-only';
-        liveRegion.setAttribute('aria-live', 'polite');
-        liveRegion.setAttribute('aria-atomic', 'true');
-        preloader.appendChild(liveRegion);
-    }
-    liveRegion.textContent = 'Page is loading, please wait...';
+		if (frequency === 'once_ever') {
+			return !!seen.ever;
+		}
 
-    // Add loading animation to progress bar
-    const progressBar = preloader.querySelector('.preloader-progress-bar');
-    if (progressBar) {
-        progressBar.style.animation = 'progress 3s ease-in-out infinite';
-    }
-}
+		if (frequency === 'once_per_day') {
+			return typeof seen.day === 'number' && now - seen.day < DAY_MS;
+		}
 
-/**
- * Hide preloader with smooth transition
- */
-function hidePreloader() {
-    const preloader = document.getElementById('preloader');
+		if (frequency === 'once_per_week') {
+			return typeof seen.week === 'number' && now - seen.week < WEEK_MS;
+		}
 
-    if (!preloader || preloader.classList.contains('hidden')) {
-        return;
-    }
+		return false;
+	}
 
-    // Update live region for screen readers
-    const liveRegion = preloader.querySelector('.preloader-live-region');
-    if (liveRegion) {
-        liveRegion.textContent = 'Page has finished loading';
-    }
+	function markSeen(frequency) {
+		if (!frequency || frequency === 'always') {
+			return;
+		}
 
-    // Add hidden class for fade out effect
-    preloader.classList.add('hidden');
+		if (frequency === 'once_per_session') {
+			markSessionSeen();
+			return;
+		}
 
-    // Remove from DOM after animation completes
-    setTimeout(function() {
-        preloader.classList.add('removed');
-        preloader.style.display = 'none';
-    }, 500);
-}
+		var seen = readSeen();
+		var now = Date.now();
 
-/**
- * Force hide preloader (for manual control)
- */
-function forceHidePreloader() {
-    const preloader = document.getElementById('preloader');
+		if (frequency === 'once_ever') {
+			seen.ever = true;
+		} else if (frequency === 'once_per_day') {
+			seen.day = now;
+		} else if (frequency === 'once_per_week') {
+			seen.week = now;
+		}
 
-    if (preloader) {
-        preloader.classList.add('hidden', 'removed');
-        preloader.style.display = 'none';
-    }
-}
+		writeSeen(seen);
+	}
 
-// Export functions for global access
-window.emptythemePreloader = {
-    show: showPreloader,
-    hide: hidePreloader,
-    forceHide: forceHidePreloader
-};
+	function removePreloader(preloader) {
+		if (!preloader) {
+			return;
+		}
+		preloader.classList.add('hidden', 'removed');
+		preloader.style.display = 'none';
+		preloader.setAttribute('aria-busy', 'false');
+		if (preloader.parentNode) {
+			preloader.parentNode.removeChild(preloader);
+		}
+	}
+
+	function hidePreloader() {
+		var preloader = getPreloader();
+
+		if (!preloader || hideScheduled || preloader.classList.contains('hidden')) {
+			return;
+		}
+
+		hideScheduled = true;
+		preloader.setAttribute('aria-busy', 'false');
+		preloader.classList.add('hidden');
+
+		window.setTimeout(function () {
+			preloader.classList.add('removed');
+			preloader.style.display = 'none';
+			if (preloader.parentNode) {
+				preloader.parentNode.removeChild(preloader);
+			}
+		}, 400);
+	}
+
+	function showUntilLoad(preloader) {
+		preloader.classList.remove('hidden', 'removed');
+		preloader.style.display = 'flex';
+
+		window.addEventListener('load', function () {
+			markSeen(preloader.getAttribute('data-frequency') || 'always');
+			hidePreloader();
+		});
+
+		window.setTimeout(function () {
+			markSeen(preloader.getAttribute('data-frequency') || 'always');
+			hidePreloader();
+		}, 5000);
+	}
+
+	function initPreloader() {
+		var preloader = getPreloader();
+
+		if (!preloader) {
+			return;
+		}
+
+		var frequency = preloader.getAttribute('data-frequency') || 'always';
+
+		if (shouldSkip(frequency)) {
+			removePreloader(preloader);
+			return;
+		}
+
+		showUntilLoad(preloader);
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initPreloader);
+	} else {
+		initPreloader();
+	}
+
+	window.emptythemePreloader = {
+		hide: hidePreloader,
+		forceHide: function () {
+			removePreloader(getPreloader());
+		}
+	};
+})();
